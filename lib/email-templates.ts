@@ -50,6 +50,7 @@
       paymentConfirmed: 'Se ha confirmado un pago y los servicios asociados han quedado registrados.',
       serviceNumber: (n: number) => `Servicio ${n}`,
       addToCalendar: 'Añadir a Google Calendar',
+      whatsappReminder: 'Un día antes de tu llegada o de tu servicio te contactaremos nuevamente vía WhatsApp para coordinar nuestro encuentro, si tienes alguna actualización, por favor contáctanos en nuestro <a href="https://wa.me/33778706325" target="_blank" style="color: #25D366; font-weight: bold; text-decoration: underline;">WhatsApp de servicio al cliente</a>.',
     },
     en: {
       services: 'SERVICES',
@@ -88,6 +89,7 @@
       paymentConfirmed: 'A payment has been confirmed and the associated services have been registered.',
       serviceNumber: (n: number) => `Service ${n}`,
       addToCalendar: 'Add to Google Calendar',
+      whatsappReminder: 'One day before your arrival or your service we will contact you again via WhatsApp to coordinate our meeting, if you have any update, please contact us on our <a href="https://wa.me/33778706325" target="_blank" style="color: #25D366; font-weight: bold; text-decoration: underline;">Customer service WhatsApp</a>.',
     },
     fr: {
       services: 'SERVICES',
@@ -126,6 +128,7 @@
       paymentConfirmed: 'Un paiement a été confirmé et les services associés ont été enregistrés.',
       serviceNumber: (n: number) => `Service ${n}`,
       addToCalendar: 'Ajouter à Google Calendar',
+      whatsappReminder: 'Un jour avant votre arrivée ou votre service, nous vous contacterons à nouveau via WhatsApp pour coordonner notre rencontre, si vous avez une mise à jour, veuillez nous contacter sur notre <a href="https://wa.me/33778706325" target="_blank" style="color: #25D366; font-weight: bold; text-decoration: underline;">WhatsApp du service client</a>.',
     },
   }
 
@@ -349,6 +352,10 @@
       ` : ''}
 
       <p><b>${texts.totalServices}:</b> ${totalSum.toFixed(2)} ${params.currency || 'EUR'}</p>
+      
+      <div style="margin-top: 25px; padding: 16px; background-color: #fdfbf7; border-left: 4px solid #b68c5a; border-radius: 8px; font-size: 14px; line-height: 1.6; color: #0e2a36;">
+        ${texts.whatsappReminder}
+      </div>
     `
     
     return renderBrandEmail({

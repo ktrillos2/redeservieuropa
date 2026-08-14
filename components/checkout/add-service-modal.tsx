@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Map, MapPin, Plane, Users, Calendar, Clock, Car } from "lucide-react";
+import { Map, MapPin, Plane, Users, Calendar, Clock, Car, Info } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { buildTransfersIndexes, getOriginLabel, getDestinationLabel, getAvailableDestinations } from "@/sanity/lib/transfers";
+import { buildTransfersIndexes, getOriginLabel, getDestinationLabel, getAvailableDestinations, computeTransferPrice } from "@/sanity/lib/transfers";
 import type { TransferDoc, TransfersIndexes } from "@/sanity/lib/transfers";
+import { calcBaseTransferPrice, isNightTime } from "@/lib/pricing";
+import { computePriceForPax } from "@/sanity/lib/price";
+import { useTranslation } from "@/contexts/i18n-context";
 
 type AddServiceModalProps = {
   isOpen: boolean;
@@ -18,6 +21,7 @@ type AddServiceModalProps = {
 };
 
 export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: AddServiceModalProps) {
+  const { locale } = useTranslation();
   const [step, setStep] = useState<"type" | "details">("type");
   const [serviceType, setServiceType] = useState<"tour" | "traslado" | "evento" | null>(null);
   
@@ -39,16 +43,31 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
   // Tour specific state
   const [selectedTourSlug, setSelectedTourSlug] = useState("");
 
+  // Reference item (first or previous service) for intelligent prefill
+  const refItem = useMemo(() => {
+    if (!currentItems || currentItems.length === 0) return null;
+    return currentItems[0] || currentItems[currentItems.length - 1];
+  }, [currentItems]);
+  const lastItem = refItem;
+
   useEffect(() => {
     if (isOpen) {
       setStep("type");
       setServiceType(null);
-      setOrigen("");
-      setDestino("");
       setSelectedTourSlug("");
-      setFecha("");
-      setHora("");
       
+      // Sincronización inmediata y síncrona con el servicio anterior
+      if (refItem) {
+        const prevPax = String(refItem.passengers || refItem.pasajeros || "1");
+        const prevVeh = refItem.vehiculo || refItem.vehicleType || (Number(prevPax) > 6 ? "van" : Number(prevPax) > 4 ? "minivan" : "coche");
+        const prevDate = refItem.date || refItem.fecha || "";
+        const prevTime = refItem.time || refItem.hora || "";
+        setPasajeros(prevPax);
+        setVehiculo(prevVeh);
+        setFecha(prevDate);
+        setHora(prevTime);
+      }
+
       const fetchData = async () => {
         setIsLoading(true);
         try {
@@ -56,9 +75,33 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
             fetch("/api/tours").then(r => r.json()),
             fetch("/api/transfers").then(r => r.json())
           ]);
-          setToursList(toursRes.tours || []);
-          setTransfersList(transfersRes.transfers || []);
-          setTransfersIndexes(buildTransfersIndexes(transfersRes.transfers || []));
+          const tList = toursRes.tours || [];
+          const trList = transfersRes.transfers || [];
+          const idxs = buildTransfersIndexes(trList);
+          
+          setToursList(tList);
+          setTransfersList(trList);
+          setTransfersIndexes(idxs);
+
+          // Si el servicio anterior fue traslado, prellenar la ruta invertida
+          if (refItem) {
+            const prevFrom = refItem.origen || refItem.originKey;
+            const prevTo = refItem.destino || refItem.destinationKey;
+            if (prevTo && idxs.originKeys.includes(prevTo)) {
+              setOrigen(prevTo);
+              const availableDests = getAvailableDestinations(idxs, prevTo);
+              if (prevFrom && availableDests.includes(prevFrom)) {
+                setDestino(prevFrom);
+              } else if (availableDests.length > 0) {
+                setDestino(availableDests[0]);
+              }
+            } else if (idxs.originKeys.length > 0) {
+              setOrigen(idxs.originKeys[0]);
+            }
+          } else if (idxs.originKeys.length > 0) {
+            setOrigen(idxs.originKeys[0]);
+            setDestino("");
+          }
         } catch (error) {
           console.error("Error fetching data for modal", error);
         } finally {
@@ -68,49 +111,120 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
       
       fetchData();
     }
-  }, [isOpen]);
+  }, [isOpen, refItem]);
 
   const handleSelectType = (type: "tour" | "traslado" | "evento") => {
     setServiceType(type);
     setStep("details");
   };
 
-  const getVehicleCap = (v: string) => {
-    if (v === "van") return 8;
-    if (v === "minivan") return 6;
-    return 4; // coche
-  };
+  // Cálculo en vivo del precio
+  const calculatedPrice = useMemo(() => {
+    const pax = Number(pasajeros || 1);
+    let base = 0;
+    let nightCharge = 0;
+
+    if (serviceType === "traslado") {
+      if (origen && destino) {
+        const p = computeTransferPrice(transfersIndexes, origen, destino, pax, vehiculo);
+        if (typeof p === "number" && p > 0) {
+          base = p;
+        } else {
+          const fallbackP = calcBaseTransferPrice(origen, destino, pax, vehiculo);
+          if (typeof fallbackP === "number") base = fallbackP;
+        }
+      }
+    } else if (serviceType === "tour" || serviceType === "evento") {
+      const tourDoc = toursList.find(t => t.slug?.current === selectedTourSlug || t.title === selectedTourSlug || t.slug === selectedTourSlug);
+      if (tourDoc) {
+        if (serviceType === "evento") {
+          const ppp = tourDoc?.pricePerPerson || tourDoc?.booking?.startingPriceEUR || 0;
+          base = ppp * pax;
+        } else {
+          base = computePriceForPax(pax, tourDoc) || Number(tourDoc?.booking?.startingPriceEUR || 0);
+        }
+      }
+    }
+
+    if (hora && isNightTime(hora)) {
+      nightCharge = 5;
+    }
+
+    const total = base > 0 ? base + nightCharge : 0;
+    const depositPct = serviceType === "tour" || serviceType === "evento" ? 0.2 : 0.1;
+    const deposit = Math.round(total * depositPct * 100) / 100;
+    const remaining = total - deposit;
+
+    return { base, nightCharge, total, deposit, remaining };
+  }, [serviceType, origen, destino, pasajeros, vehiculo, hora, selectedTourSlug, toursList, transfersIndexes]);
 
   const handleAdd = () => {
+    const paxNum = Number(pasajeros) || Number(refItem?.passengers || refItem?.pasajeros || 1);
+    const ninosNum = Number(refItem?.ninos || 0);
+    const ninosAges = refItem?.ninosMenores9 || "";
+
     let newItem: any = {
       id: Date.now(),
       fecha,
+      date: fecha,
       hora,
-      pasajeros: Number(pasajeros),
+      time: hora,
+      pasajeros: paxNum,
+      passengers: paxNum,
       vehiculo,
-      ninos: 0,
-      tipo: serviceType === "evento" ? "tour" : serviceType, // Assuming evento works like tour
+      vehicle: vehiculo,
+      vehicleType: vehiculo,
+      ninos: ninosNum,
+      ninosMenores9: ninosAges,
+      tipo: serviceType === "evento" ? "tour" : serviceType,
       isEvent: serviceType === "evento",
+      pickupAddress: refItem ? (refItem.dropoffAddress || refItem.pickupAddress || "") : "",
+      dropoffAddress: refItem ? (refItem.pickupAddress || refItem.dropoffAddress || "") : "",
+      totalPrice: calculatedPrice.total,
+      nightCharge: calculatedPrice.nightCharge,
     };
 
     if (serviceType === "traslado") {
       if (!origen || !destino) return;
       const transferDoc = transfersIndexes.byPair[`${origen}__${destino}`];
+      const origLabel = getOriginLabel(transfersIndexes, origen) || origen;
+      const destLabel = getDestinationLabel(transfersIndexes, origen, destino) || destino;
+      const isReverse = Boolean(lastItem && (origen === lastItem.destino || origen === lastItem.destinationKey));
+      
+      const pickup = isReverse && lastItem?.dropoffAddress 
+        ? lastItem.dropoffAddress 
+        : origLabel;
+      const dropoff = isReverse && lastItem?.pickupAddress 
+        ? lastItem.pickupAddress 
+        : destLabel;
+
       newItem = {
         ...newItem,
         tipoReserva: "traslado",
         origen,
         destino,
+        originKey: origen,
+        destinationKey: destino,
+        originLabel: origLabel,
+        destinationLabel: destLabel,
+        pickupAddress: pickup,
+        dropoffAddress: dropoff,
         transferDoc,
+        isReturn: isReverse,
+        serviceLabel: `${origLabel} → ${destLabel}`,
+        serviceSubLabel: `Traslado: ${origLabel} → ${destLabel}`,
       };
     } else {
       if (!selectedTourSlug) return;
-      const tourDoc = toursList.find(t => t.slug?.current === selectedTourSlug || t.title === selectedTourSlug);
+      const tourDoc = toursList.find(t => t.slug?.current === selectedTourSlug || t.title === selectedTourSlug || t.slug === selectedTourSlug);
       newItem = {
         ...newItem,
         tipoReserva: "tour",
         selectedTourSlug,
         tourDoc,
+        tourTitle: tourDoc?.title,
+        serviceLabel: tourDoc?.title || "Tour",
+        serviceSubLabel: `Tour: ${tourDoc?.title || "Tour"}`,
       };
       if (serviceType === "evento") {
         newItem.pricePerPerson = tourDoc?.pricePerPerson || tourDoc?.booking?.startingPriceEUR || 0;
@@ -123,7 +237,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-white/95 backdrop-blur-md border-[#4A0E0E]/20">
+      <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto bg-white/95 backdrop-blur-md border-[#4A0E0E]/20">
         <DialogHeader>
           <DialogTitle className="text-2xl font-display text-[#4A0E0E] text-center">
             {step === "type" ? "Añadir Nuevo Servicio" :
@@ -133,7 +247,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
           <DialogDescription className="text-center text-[#4A0E0E]/70">
             {step === "type"
               ? `Añade un nuevo servicio a tu compra${currentItems.length > 0 ? ` (ya tienes ${currentItems.length} servicio${currentItems.length > 1 ? 's' : ''})` : ""}.`
-              : "Completa la información básica."}
+              : "Completa la información básica de este servicio."}
           </DialogDescription>
         </DialogHeader>
 
@@ -142,11 +256,11 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#4A0E0E]" />
           </div>
         ) : (
-          <div className="py-4">
+          <div className="py-2 space-y-4">
             {step === "type" && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md"
+                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
                   onClick={() => handleSelectType("traslado")}
                 >
                   <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
@@ -155,7 +269,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
                   </CardContent>
                 </Card>
                 <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md"
+                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
                   onClick={() => handleSelectType("tour")}
                 >
                   <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
@@ -164,7 +278,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
                   </CardContent>
                 </Card>
                 <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md"
+                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
                   onClick={() => handleSelectType("evento")}
                 >
                   <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
@@ -179,7 +293,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#4A0E0E]">Desde (Origen)</label>
+                    <label className="text-sm font-bold text-[#4A0E0E]">Desde (Origen) *</label>
                     <Select value={origen} onValueChange={(val) => { setOrigen(val); setDestino(""); }}>
                       <SelectTrigger className="border-[#4A0E0E]/20">
                         <SelectValue placeholder="Selecciona origen" />
@@ -192,7 +306,7 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#4A0E0E]">Hasta (Destino)</label>
+                    <label className="text-sm font-bold text-[#4A0E0E]">Hasta (Destino) *</label>
                     <Select value={destino} onValueChange={setDestino} disabled={!origen}>
                       <SelectTrigger className="border-[#4A0E0E]/20">
                         <SelectValue placeholder="Selecciona destino" />
@@ -210,69 +324,133 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
 
             {step === "details" && (serviceType === "tour" || serviceType === "evento") && (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4 max-h-[300px] overflow-y-auto p-1 custom-scrollbar">
+                <div className="grid grid-cols-2 gap-4 max-h-[220px] overflow-y-auto p-1 custom-scrollbar">
                   {toursList
                     .filter(t => serviceType === "evento" ? t.isEvent : !t.isEvent)
-                    .map(tour => (
-                      <Card 
-                        key={tour._id} 
-                        className={`cursor-pointer transition-all ${selectedTourSlug === tour.slug?.current || selectedTourSlug === tour.title ? "border-[#4A0E0E] ring-2 ring-[#4A0E0E]/50" : "border-[#4A0E0E]/10"}`}
-                        onClick={() => setSelectedTourSlug(tour.slug?.current || tour.title)}
-                      >
-                        <CardContent className="p-4 flex flex-col items-center justify-center text-center space-y-2">
-                          <span className="font-bold text-sm text-[#4A0E0E]">{tour.title}</span>
-                        </CardContent>
-                      </Card>
-                  ))}
+                    .map(tour => {
+                      const slugVal = tour.slug?.current || tour.slug || tour.title;
+                      const isSelected = selectedTourSlug === slugVal || selectedTourSlug === tour.title;
+                      return (
+                        <Card 
+                          key={tour._id} 
+                          className={`cursor-pointer transition-all ${isSelected ? "border-[#4A0E0E] ring-2 ring-[#4A0E0E]/50 bg-[#4A0E0E]/5" : "border-[#4A0E0E]/10"}`}
+                          onClick={() => setSelectedTourSlug(slugVal)}
+                        >
+                          <CardContent className="p-3 flex flex-col items-center justify-center text-center space-y-1">
+                            <span className="font-bold text-xs text-[#4A0E0E]">{tour.title}</span>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                 </div>
               </div>
             )}
 
             {step === "details" && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-[#4A0E0E]/10">
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-[#4A0E0E]">Fecha</label>
-                  <Input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="border-[#4A0E0E]/20" />
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-[#4A0E0E]/10">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Fecha</label>
+                    <Input 
+                      type="date" 
+                      min={new Date().toISOString().split("T")[0]} 
+                      value={fecha} 
+                      onChange={e => setFecha(e.target.value)} 
+                      className="border-[#4A0E0E]/20 text-xs" 
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Hora</label>
+                    <Input type="time" value={hora} onChange={e => setHora(e.target.value)} className="border-[#4A0E0E]/20 text-xs" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Pasajeros</label>
+                    <Select 
+                      value={pasajeros} 
+                      onValueChange={(val) => {
+                        const num = Number(val);
+                        let autoVeh = vehiculo;
+                        if (num > 6) autoVeh = "van";
+                        else if (num > 4 && autoVeh === "coche") autoVeh = "minivan";
+                        setPasajeros(val);
+                        setVehiculo(autoVeh);
+                      }}
+                    >
+                      <SelectTrigger className="border-[#4A0E0E]/20 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                          <SelectItem key={n} value={String(n)}>{n} {n === 1 ? 'pasajero' : 'pasajeros'}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Vehículo</label>
+                    <Select value={vehiculo} onValueChange={setVehiculo}>
+                      <SelectTrigger className="border-[#4A0E0E]/20 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="coche" disabled={Number(pasajeros) > 4}>Coche (1-4)</SelectItem>
+                        <SelectItem value="minivan" disabled={Number(pasajeros) > 6}>Minivan (1-6)</SelectItem>
+                        <SelectItem value="van">Van (1-8)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-[#4A0E0E]">Hora</label>
-                  <Input type="time" value={hora} onChange={e => setHora(e.target.value)} className="border-[#4A0E0E]/20" />
+
+                {/* Mensaje fijo de WhatsApp */}
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-dashed border-[#4A0E0E]/20">
+                  <Info className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                  <span>{locale === 'es' ? '¿Más de 8 pasajeros?' : locale === 'fr' ? 'Plus de 8 passagers ?' : 'More than 8 passengers?'}</span>
+                  <a
+                    href={`https://wa.me/33778706325?text=${encodeURIComponent(locale === 'es' ? 'Hola, me gustaría cotizar un servicio para más de 8 pasajeros.' : locale === 'fr' ? 'Bonjour, je souhaite réserver pour plus de 8 passagers.' : 'Hello, I would like to request a quote for more than 8 passengers.')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
+                  >
+                    {locale === 'es' ? 'Contactar al WhatsApp' : locale === 'fr' ? 'Contacter sur WhatsApp' : 'Contact on WhatsApp'}
+                  </a>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-[#4A0E0E]">Pasajeros</label>
-                  <Select value={pasajeros} onValueChange={setPasajeros}>
-                    <SelectTrigger className="border-[#4A0E0E]/20"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {Array.from({length: getVehicleCap(vehiculo)}, (_, i) => i+1).map(n => (
-                        <SelectItem key={n} value={String(n)}>{n}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-[#4A0E0E]">Vehículo</label>
-                  <Select value={vehiculo} onValueChange={(val) => { setVehiculo(val); setPasajeros("1"); }}>
-                    <SelectTrigger className="border-[#4A0E0E]/20"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="coche">Coche</SelectItem>
-                      <SelectItem value="minivan">Minivan</SelectItem>
-                      <SelectItem value="van">Van</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+
+                {/* Desglose de Precio en Vivo */}
+                {calculatedPrice.total > 0 && (
+                  <div className="bg-[#4A0E0E]/5 p-3.5 rounded-xl border border-[#4A0E0E]/15 space-y-1.5 text-xs">
+                    <div className="flex justify-between items-center text-muted-foreground">
+                      <span>Precio base ({pasajeros} pax):</span>
+                      <span className="font-mono font-bold text-[#4A0E0E]">{calculatedPrice.base}€</span>
+                    </div>
+                    {calculatedPrice.nightCharge > 0 && (
+                      <div className="flex justify-between items-center text-amber-700 font-medium">
+                        <span>Recargo nocturno (21:00 - 06:00):</span>
+                        <span className="font-mono">+{calculatedPrice.nightCharge}€</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center pt-1.5 border-t border-[#4A0E0E]/10 font-bold text-sm text-[#4A0E0E]">
+                      <span>Total de este servicio:</span>
+                      <span className="font-mono">{calculatedPrice.total}€</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px] text-muted-foreground">
+                      <span>Depósito a pagar hoy ({serviceType === 'tour' || serviceType === 'evento' ? '20%' : '10%'}):</span>
+                      <span className="font-mono font-bold text-[#4A0E0E]">{calculatedPrice.deposit}€</span>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
 
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="sm:justify-between pt-2">
           {step === "details" ? (
             <>
               <Button variant="outline" onClick={() => setStep("type")} className="border-[#4A0E0E]/20 text-[#4A0E0E]">
                 Volver
               </Button>
-              <Button onClick={handleAdd} className="bg-[#4A0E0E] hover:bg-[#3A0B0B] text-[#D4C483] font-bold">
-                Añadir a la Reserva
+              <Button 
+                onClick={handleAdd} 
+                disabled={serviceType === "traslado" ? (!origen || !destino) : (!selectedTourSlug)}
+                className="bg-[#4A0E0E] hover:bg-[#3A0B0B] text-[#D4C483] font-bold"
+              >
+                Añadir a la Reserva {calculatedPrice.total > 0 ? `(${calculatedPrice.total}€)` : ""}
               </Button>
             </>
           ) : (

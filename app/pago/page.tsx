@@ -5977,9 +5977,17 @@ export default function PaymentPage() {
                               )}
                             </SelectContent>
                           </Select>
-                          <span className="text-xs text-muted-foreground">
-                            Si son más de 8 pasajeros, contactar al WhatsApp.
-                          </span>
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span>¿Más de 8 pasajeros?</span>
+                            <a
+                              href="https://wa.me/33778706325?text=Hola,%20me%20gustar%C3%ADa%20cotizar%20un%20servicio%20para%20m%C3%A1s%20de%208%20pasajeros."
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
+                            >
+                              Contactar al WhatsApp
+                            </a>
+                          </div>
                         </div>
                       </div>
                       <div className="space-y-2">
@@ -6052,10 +6060,10 @@ export default function PaymentPage() {
                               <SelectValue placeholder={pageTexts.modalSelectVehicle} />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="coche">
+                              <SelectItem value="coche" disabled={parsePassengers(modalForm.passengers as any) > 4}>
                                 {pageTexts.modalCar4}
                               </SelectItem>
-                              <SelectItem value="minivan">
+                              <SelectItem value="minivan" disabled={parsePassengers(modalForm.passengers as any) > 6}>
                                 {pageTexts.modalMinivan6}
                               </SelectItem>
                               <SelectItem value="van">
@@ -6281,9 +6289,17 @@ export default function PaymentPage() {
                                 )}
                               </SelectContent>
                             </Select>
-                            <span className="text-xs text-muted-foreground mt-1">
-                              Si son más de 8 pasajeros, contactar al WhatsApp.
-                            </span>
+                            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <span>¿Más de 8 pasajeros?</span>
+                              <a
+                                href="https://wa.me/33778706325?text=Hola,%20me%20gustar%C3%ADa%20cotizar%20un%20servicio%20para%20m%C3%A1s%20de%208%20pasajeros."
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
+                              >
+                                Contactar al WhatsApp
+                              </a>
+                            </div>
                           </div>
                         </div>
                         <div className="space-y-2">
@@ -6356,10 +6372,10 @@ export default function PaymentPage() {
                               <SelectValue placeholder={pageTexts.modalSelectVehicle} />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="coche">
+                              <SelectItem value="coche" disabled={parsePassengers(modalForm.passengers as any) > 4}>
                                 {pageTexts.modalCar4}
                               </SelectItem>
-                              <SelectItem value="minivan">
+                              <SelectItem value="minivan" disabled={parsePassengers(modalForm.passengers as any) > 6}>
                                 {pageTexts.modalMinivan6}
                               </SelectItem>
                               <SelectItem value="van">

@@ -252,8 +252,12 @@ export default function TransferDetailPage({ params }: { params: Params }) {
       requireFlightNumber: transfer.requireFlightNumber || false,
     }
     
-    // Guardar el nuevo bookingData
+    // Guardar el nuevo bookingData y carritoState
     localStorage.setItem("bookingData", JSON.stringify(newBookingData))
+    localStorage.setItem("carritoState", JSON.stringify([{ ...newBookingData, id: Date.now() }]))
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("cart-updated"))
+    }
     
     // Navegar a la página de pago
     router.push(reserveHref)

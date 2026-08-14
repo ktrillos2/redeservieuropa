@@ -60,18 +60,25 @@ export const routeLabelMap: Record<string, string> = {
   versailles: "Versalles",
 }
 
-export function calcBaseTransferPrice(from?: string, to?: string, pax?: number): number | undefined {
+export function calcBaseTransferPrice(from?: string, to?: string, pax?: number, vehiculo?: string): number | undefined {
   if (!from || !to) return undefined
   const key = `${from}->${to}`
   const tier = routeTierPrices[key]
   if (!tier) return undefined
   const n = Math.max(1, Number(pax || 1))
-  if (n <= 4) return tier.upTo4
+
+  // Si son 1 a 4 pasajeros y escogen minivan (80€) o van (95€)
+  if (n <= 4) {
+    if (vehiculo === "minivan") return 80
+    if (vehiculo === "van") return 95
+    return tier.upTo4
+  }
+
+  // De 5 en adelante se manejan las tarifas normales de cada tramo
   if (n === 5) return tier.upTo5
   if (n === 6) return tier.upTo6
   if (n === 7) return tier.upTo7
   if (n === 8) return tier.upTo8
-  // Asunción: >8 pasajeros = precio de 8 + 20€ por pasajero adicional
   return tier.upTo8 + 20 * (n - 8)
 }
 

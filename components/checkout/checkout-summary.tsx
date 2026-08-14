@@ -97,6 +97,9 @@ export function CheckoutSummary({
       service: "Servicio",
       transfer: "Traslado",
       tour: "Tour",
+      basePrice: "Precio base",
+      nightSurcharge: "Recargo nocturno (21:00 - 06:00)",
+      bulkyLuggage: "Equipaje voluminoso",
     },
     en: {
       summary: "Booking Summary",
@@ -115,6 +118,9 @@ export function CheckoutSummary({
       service: "Service",
       transfer: "Transfer",
       tour: "Tour",
+      basePrice: "Base price",
+      nightSurcharge: "Night surcharge (21:00 - 06:00)",
+      bulkyLuggage: "Bulky luggage",
     },
     fr: {
       summary: "Résumé Réservation",
@@ -133,6 +139,9 @@ export function CheckoutSummary({
       service: "Service",
       transfer: "Transfert",
       tour: "Tour",
+      basePrice: "Prix de base",
+      nightSurcharge: "Supplément nuit (21:00 - 06:00)",
+      bulkyLuggage: "Bagages volumineux",
     },
   }[locale] || {
     summary: "Resumen de Reserva",
@@ -151,6 +160,9 @@ export function CheckoutSummary({
     service: "Servicio",
     transfer: "Traslado",
     tour: "Tour",
+    basePrice: "Precio base",
+    nightSurcharge: "Recargo nocturno (21:00 - 06:00)",
+    bulkyLuggage: "Equipaje voluminoso",
   };
 
   const activeItem = items[activeItemIndex] ?? items[0];
@@ -212,24 +224,25 @@ export function CheckoutSummary({
                   <div className="flex justify-between items-start gap-4">
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
-                        {item.tipo === "tour" ? texts.tour : texts.transfer}
+                        {item.tipo === "tour" ? texts.tour : texts.transfer} {idx + 1}
                         {item.isReturn && (
-                          <span className="ml-1 inline-flex items-center gap-0.5 text-[#4A0E0E]">
-                            <ArrowLeftRight className="w-3 h-3" /> Return
+                          <span className="ml-1 inline-flex items-center gap-0.5 text-[#4A0E0E] font-bold">
+                            <ArrowLeftRight className="w-3 h-3" /> {locale === 'es' ? 'Regreso' : locale === 'fr' ? 'Retour' : 'Return'}
                           </span>
                         )}
                       </p>
                       <h3 className="font-bold text-[#4A0E0E] text-base leading-tight uppercase font-serif line-clamp-3 break-words whitespace-normal">
-                        {item.serviceSubLabel || item.tourTitle || item.tourDoc?.title ||
-                          [item.originLabel || item.origen, item.destinationLabel || item.destino]
-                            .filter(v => v && String(v).toLowerCase() !== "undefined")
-                            .join(" → ") ||
-                          (item.tipo === "tour" ? texts.tour : texts.transfer)}
+                        {item.tipo === "tour" 
+                          ? (item.tourTitle || item.tourDoc?.title || item.serviceSubLabel || texts.tour)
+                          : [item.originLabel || item.origen || item.pickupAddress, item.destinationLabel || item.destino || item.dropoffAddress]
+                              .filter(v => v && String(v).toLowerCase() !== "undefined" && String(v).trim() !== "")
+                              .join(" → ") || item.serviceSubLabel || texts.transfer
+                        }
                       </h3>
-                      {(item.date || item.time) && (
+                      {(item.date || item.time || item.fecha || item.hora) && (
                         <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1.5 font-mono">
                           <Calendar className="w-3.5 h-3.5" />
-                          {item.date} {item.time}
+                          {item.date || item.fecha} {item.time || item.hora}
                         </div>
                       )}
                     </div>
@@ -254,12 +267,16 @@ export function CheckoutSummary({
                   <div className="grid grid-cols-2 gap-2 bg-[#4A0E0E]/5 p-3 rounded-lg text-sm border border-[#4A0E0E]/10">
                     <div className="flex items-center gap-2">
                       <Users className="w-3.5 h-3.5 text-[#4A0E0E]" />
-                      <span className="font-medium text-xs">{item.passengers} {texts.passengers}</span>
+                      <span className="font-medium text-xs">
+                        {item.passengers || item.pasajeros || 1} {texts.passengers}
+                      </span>
                     </div>
-                    {item.ninos > 0 && (
+                    {Number(item.ninos || 0) > 0 && (
                       <div className="flex items-center gap-2">
                         <Users className="w-3.5 h-3.5 text-[#4A0E0E]" />
-                        <span className="font-medium text-xs">{item.ninos} {texts.children}</span>
+                        <span className="font-medium text-xs">
+                          {item.ninos} {texts.children}
+                        </span>
                       </div>
                     )}
                     {item.vehicle && (
@@ -279,20 +296,20 @@ export function CheckoutSummary({
                   {/* Price breakdown */}
                   <div className="space-y-1 text-xs">
                     <div className="flex justify-between text-muted-foreground border-b border-dashed border-[#4A0E0E]/10 pb-1">
-                      <span className="uppercase">Precio base</span>
+                      <span className="uppercase">{texts.basePrice}</span>
                       <span className="font-mono">
                         {fmtMoney(Number(item.totalPrice || 0) - Number(item.nightCharge || 0) - Number(item.bulkyLuggageSurcharge || 0))}
                       </span>
                     </div>
                     {Number(item.nightCharge) > 0 && (
-                      <div className="flex justify-between text-muted-foreground border-b border-dashed border-[#4A0E0E]/10 pb-1 pt-1">
-                        <span className="uppercase">Recargo nocturno</span>
+                      <div className="flex justify-between text-amber-700 font-medium border-b border-dashed border-[#4A0E0E]/10 pb-1 pt-1">
+                        <span className="uppercase">{texts.nightSurcharge}</span>
                         <span className="font-mono">+{fmtMoney(item.nightCharge)}</span>
                       </div>
                     )}
                     {Number(item.bulkyLuggageSurcharge) > 0 && (
                       <div className="flex justify-between text-muted-foreground border-b border-dashed border-[#4A0E0E]/10 pb-1 pt-1">
-                        <span className="uppercase">Equipaje voluminoso</span>
+                        <span className="uppercase">{texts.bulkyLuggage}</span>
                         <span className="font-mono">+{fmtMoney(item.bulkyLuggageSurcharge)}</span>
                       </div>
                     )}
@@ -332,19 +349,51 @@ export function CheckoutSummary({
       </div>
 
       {/* Footer Total */}
-      <div className="p-5 bg-[#4A0E0E]/5 space-y-4 shrink-0">
+      <div className="p-5 bg-[#4A0E0E]/5 space-y-3 shrink-0">
+        {/* All services recap list */}
+        {items.length > 1 && (
+          <div className="space-y-1.5 pb-2 border-b border-[#4A0E0E]/10">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0E0E]/70">
+              {locale === 'es' ? 'Desglose de la Reserva' : locale === 'fr' ? 'Détail de la Réservation' : 'Booking Breakdown'}:
+            </p>
+            {items.map((it, i) => {
+              const itTitle = it.tipo === "tour" 
+                ? (it.tourTitle || it.tourDoc?.title || (locale === 'es' ? 'Tour París' : 'Tour Paris'))
+                : [it.originLabel || it.origen, it.destinationLabel || it.destino]
+                    .filter(v => v && String(v).toLowerCase() !== "undefined" && String(v).trim() !== "")
+                    .join(" → ") || (it.isReturn ? (locale === 'es' ? 'Traslado Regreso' : 'Transfert Retour') : (locale === 'es' ? 'Traslado' : 'Transfert'));
+              
+              const isTour = (it.tipo || "").toLowerCase() === "tour" || Boolean(it.tourDoc || it.tourId || it.isTourQuick);
+              const depPct = isTour ? "20%" : "10%";
+
+              return (
+                <div key={it.id || i} className="flex justify-between items-center text-xs text-[#4A0E0E]/90">
+                  <span className="truncate pr-2">
+                    {i + 1}. {itTitle} <span className="text-[10px] text-muted-foreground">({texts.deposit}: {depPct})</span>
+                  </span>
+                  <span className="font-bold font-mono shrink-0">{fmtMoney(it.totalPrice)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <div className="space-y-2">
           <div className="flex justify-between items-end text-sm">
-            <span className="uppercase text-muted-foreground font-bold tracking-wider">{texts.total}</span>
-            <span className="text-xl font-bold font-mono">{fmtMoney(total)}</span>
+            <span className="uppercase text-muted-foreground font-bold tracking-wider">
+              {locale === 'es' ? 'Total Reserva' : locale === 'fr' ? 'Total Réservation' : 'Total Booking'}
+            </span>
+            <span className="text-xl font-bold font-mono text-[#4A0E0E]">{fmtMoney(total)}</span>
           </div>
           <div className="flex justify-between items-end">
-            <span className="uppercase text-[#4A0E0E] font-bold tracking-wider text-sm">{texts.deposit}</span>
+            <span className="uppercase text-[#4A0E0E] font-bold tracking-wider text-sm">
+              {texts.deposit}
+            </span>
             <span className="text-2xl font-bold text-[#4A0E0E] font-mono">{fmtMoney(deposit)}</span>
           </div>
           <div className="flex justify-between items-center text-xs text-muted-foreground pt-2 border-t border-[#4A0E0E]/10">
-            <span className="uppercase">{texts.remaining}</span>
-            <span className="font-mono">{fmtMoney(total - deposit)}</span>
+            <span className="uppercase font-semibold">{texts.remaining}</span>
+            <span className="font-mono font-bold text-sm text-foreground">{fmtMoney(total - deposit)}</span>
           </div>
         </div>
 

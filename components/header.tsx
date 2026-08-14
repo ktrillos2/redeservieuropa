@@ -86,6 +86,39 @@ export function Header({
   })
   const [tours, setTours] = useState(toursProp || [])
   const [transfers, setTransfers] = useState(transfersProp || [])
+  const [cartCount, setCartCount] = useState(0)
+
+  // Sincronizar contador de cotizaciones en el carrito
+  useEffect(() => {
+    const updateCartCount = () => {
+      try {
+        const savedCart = localStorage.getItem("carritoState")
+        const savedBooking = localStorage.getItem("bookingData")
+        if (savedCart) {
+          const parsed = JSON.parse(savedCart)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setCartCount(parsed.length)
+            return
+          }
+        }
+        if (savedBooking) {
+          setCartCount(1)
+          return
+        }
+        setCartCount(0)
+      } catch {
+        setCartCount(0)
+      }
+    }
+
+    updateCartCount()
+    window.addEventListener("storage", updateCartCount)
+    window.addEventListener("cart-updated", updateCartCount)
+    return () => {
+      window.removeEventListener("storage", updateCartCount)
+      window.removeEventListener("cart-updated", updateCartCount)
+    }
+  }, [])
 
   // Traducciones estáticas con fallback en español
   const staticTexts = useMemo(() => {
@@ -451,18 +484,29 @@ export function Header({
             <Link
               href="/checkout"
               aria-label="Ver cotizaciones"
-              className={`p-2.5 rounded-full transition-all duration-300 hover:bg-white/20 hover:backdrop-blur-md hover:-translate-y-0.5 ${useDarkText ? "text-gray-900 hover:bg-black/5" : "!text-white drop-shadow-md"}`}
+              className={`relative p-2.5 rounded-full transition-all duration-300 hover:bg-white/20 hover:backdrop-blur-md hover:-translate-y-0.5 ${useDarkText ? "text-gray-900 hover:bg-black/5" : "!text-white drop-shadow-md"}`}
             >
               <ShoppingCart className="w-[22px] h-[22px]" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#4A0E0E] text-[#D4C483] text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-md border border-[#D4C483]/30 animate-in zoom-in-50">
+                  {cartCount}
+                </span>
+              )}
             </Link>
           </nav>
 
           <div className="flex items-center gap-2 md:hidden">
             <Link
               href="/checkout"
-              className={`p-2.5 rounded-full transition-all duration-300 hover:bg-white/20 hover:backdrop-blur-md ${useDarkText ? "text-gray-900 hover:bg-black/5" : "!text-white drop-shadow-md"}`}
+              aria-label="Ver cotizaciones"
+              className={`relative p-2.5 rounded-full transition-all duration-300 hover:bg-white/20 hover:backdrop-blur-md ${useDarkText ? "text-gray-900 hover:bg-black/5" : "!text-white drop-shadow-md"}`}
             >
               <ShoppingCart className="w-[22px] h-[22px]" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#4A0E0E] text-[#D4C483] text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-md border border-[#D4C483]/30 animate-in zoom-in-50">
+                  {cartCount}
+                </span>
+              )}
             </Link>
             <Button
               variant="ghost"
@@ -578,11 +622,16 @@ export function Header({
                 </div>
                 <Link
                   href="/checkout"
-                  className="flex items-center justify-center w-12 h-12 bg-accent/10 text-accent rounded-full hover:bg-accent hover:text-white transition-colors"
+                  className="relative flex items-center justify-center w-12 h-12 bg-accent/10 text-accent rounded-full hover:bg-accent hover:text-white transition-colors"
                   aria-label="Ver cotizaciones"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <ShoppingCart className="w-5 h-5" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-[#4A0E0E] text-[#D4C483] text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-md border border-[#D4C483]/30">
+                      {cartCount}
+                    </span>
+                  )}
                 </Link>
               </div>
             </nav>

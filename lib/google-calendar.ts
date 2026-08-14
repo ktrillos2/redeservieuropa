@@ -146,26 +146,19 @@ export async function createCalendarEvent(
     return res.data;
   } catch (err: any) {
     const code = Number(err?.code || err?.response?.status);
+    console.warn(`[google-calendar] Insert warning (code ${code}):`, err?.message || err);
 
     // 409 → existe, devuélvelo
     if (eventId && code === 409) {
-      const got = await calendar.events.get({ calendarId, eventId });
-      return got.data;
+      try {
+        const got = await calendar.events.get({ calendarId, eventId });
+        return got.data;
+      } catch {}
     }
 
-    // 400 → id inválido, reintenta sin id
-    if (eventId && code === 400) {
-      const retry = await calendar.events.insert({
-        calendarId,
-        requestBody: makeBody(false),
-        sendUpdates: "none",
-      });
-      return retry.data;
-    }
-
-    // 403 por attendees (por si en algún momento los activas)
-    const msg = err?.message || err?.response?.data?.error?.message || "";
-    if (code === 403 && /Service accounts .* invite attendees/i.test(msg)) {
+    // Si falló (ej. 403 por Service Account intentando invitar attendees, o 400 por payload/ID):
+    // Reintentar siempre de forma limpia en el calendario de la empresa sin attendees
+    try {
       const retry = await calendar.events.insert({
         calendarId,
         requestBody: {
@@ -175,9 +168,23 @@ export async function createCalendarEvent(
         sendUpdates: "none",
       });
       return retry.data;
+    } catch (retryErr: any) {
+      const rCode = Number(retryErr?.code || retryErr?.response?.status);
+      // Si el error fue por ID custom, reintentar sin ID
+      if (eventId && (rCode === 400 || rCode === 409)) {
+        try {
+          const retryNoId = await calendar.events.insert({
+            calendarId,
+            requestBody: makeBody(false),
+            sendUpdates: "none",
+          });
+          return retryNoId.data;
+        } catch (finalErr) {
+          throw finalErr;
+        }
+      }
+      throw retryErr;
     }
-
-    throw err;
   }
 }
 

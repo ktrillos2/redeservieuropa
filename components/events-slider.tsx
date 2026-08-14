@@ -118,11 +118,12 @@ export function EventsSlider({ className, events: eventsProp }: { className?: st
           totalPrice: ev.pricePerPerson,
         }
 
-        // Limpiar el carrito antes de agregar el evento
-        localStorage.removeItem("carritoCotizaciones")
-        
-        // Guardar solo el evento en bookingData
+        // Guardar el evento en bookingData y carritoState
         localStorage.setItem("bookingData", JSON.stringify(bookingData))
+        localStorage.setItem("carritoState", JSON.stringify([{ ...bookingData, id: Date.now() }]))
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("cart-updated"))
+        }
         
         router.push("/checkout")
       } catch (e) {

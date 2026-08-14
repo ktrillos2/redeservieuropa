@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { isNightTime } from "@/lib/pricing";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +65,12 @@ export function StepServiceDetails({
       title: "Detalles del Servicio",
       subtitle: "Completa la información exacta para cada reserva",
       pickup: "Dirección de Recogida",
+      pickupPlaceholder: "Ej: Terminal 2E, Aeropuerto CDG",
+      pickupHint: "Indica hotel, terminal o dirección exacta de recogida",
       dropoff: "Dirección de Destino",
+      dropoffPlaceholder: "Ej: Hotel o dirección en París",
+      dropoffHint: "Indica hotel, dirección exacta o destino de llegada",
+      quotedRoute: "Zona cotizada:",
       flight: "Número de Vuelo o Tren",
       flightHint: "(Si no aplica, escribe N/A)",
       luggage23: "Maletas de 23kg",
@@ -74,7 +81,7 @@ export function StepServiceDetails({
       nextItem: "Siguiente Servicio",
       back: "Volver",
       useSameInfo: "Misma información para todos los servicios",
-      useSameInfoDesc: "Las direcciones, equipaje y pasajeros se aplicarán a todos los servicios.",
+      useSameInfoDesc: "Aplica pasajeros, niños y solicitudes a todos los servicios. Fechas, horas, maletas y número de vuelo se configuran individualmente.",
       addService: "Añadir Servicio",
       addReturn: "Reservar Regreso",
       removeService: "Eliminar este servicio",
@@ -89,12 +96,19 @@ export function StepServiceDetails({
       date: "Fecha",
       time: "Hora",
       applyToAll: "Copiar esta info a todos",
+      returnBadge: "Regreso",
+      sameForEveryoneBadge: "= Misma info para todos",
     },
     en: {
       title: "Service Details",
       subtitle: "Complete the exact information for each booking",
       pickup: "Pickup Address",
+      pickupPlaceholder: "Ex: Terminal 2E, CDG Airport",
+      pickupHint: "Provide hotel, terminal or exact pickup address",
       dropoff: "Drop-off Address",
+      dropoffPlaceholder: "Ex: Hotel or address in Paris",
+      dropoffHint: "Provide hotel, exact address or arrival destination",
+      quotedRoute: "Quoted zone:",
       flight: "Flight or Train Number",
       flightHint: "(If not applicable, write N/A)",
       luggage23: "23kg Suitcases",
@@ -105,7 +119,7 @@ export function StepServiceDetails({
       nextItem: "Next Service",
       back: "Back",
       useSameInfo: "Same information for all services",
-      useSameInfoDesc: "Addresses, luggage and passengers will be applied to all services.",
+      useSameInfoDesc: "Applies passengers, children and requests to all services. Dates, times, luggage and flight numbers are set individually.",
       addService: "Add Service",
       addReturn: "Book Return",
       removeService: "Remove this service",
@@ -120,12 +134,19 @@ export function StepServiceDetails({
       date: "Date",
       time: "Time",
       applyToAll: "Copy this info to all",
+      returnBadge: "Return",
+      sameForEveryoneBadge: "= Same info for all",
     },
     fr: {
       title: "Détails du Service",
       subtitle: "Complétez les informations exactes pour chaque réservation",
       pickup: "Adresse de Prise en Charge",
+      pickupPlaceholder: "Ex : Terminal 2E, Aéroport CDG",
+      pickupHint: "Indiquez l'hôtel, le terminal ou l'adresse exacte de prise en charge",
       dropoff: "Adresse de Destination",
+      dropoffPlaceholder: "Ex : Hôtel ou adresse à Paris",
+      dropoffHint: "Indiquez l'hôtel, l'adresse exacte ou le lieu de dépose",
+      quotedRoute: "Zone cotée :",
       flight: "Numéro de Vol ou de Train",
       flightHint: "(Si non applicable, écrivez N/A)",
       luggage23: "Valises de 23kg",
@@ -136,7 +157,7 @@ export function StepServiceDetails({
       nextItem: "Service Suivant",
       back: "Retour",
       useSameInfo: "Mêmes informations pour tous les services",
-      useSameInfoDesc: "Les adresses, bagages et passagers seront appliqués à tous les services.",
+      useSameInfoDesc: "Applique les passagers, enfants et demandes à tous les services. Les dates, heures, bagages et numéros de vol sont configurés individuellement.",
       addService: "Ajouter un Service",
       addReturn: "Réserver Retour",
       removeService: "Supprimer ce service",
@@ -151,12 +172,19 @@ export function StepServiceDetails({
       date: "Date",
       time: "Heure",
       applyToAll: "Copier cette info vers tous",
+      returnBadge: "Retour",
+      sameForEveryoneBadge: "= Même info pour tous",
     },
   }[locale] || {
     title: "Detalles del Servicio",
     subtitle: "Completa la información exacta para cada reserva",
     pickup: "Dirección de Recogida",
+    pickupPlaceholder: "Ej: Terminal 2E, Aeropuerto CDG",
+    pickupHint: "Indica hotel, terminal o dirección exacta de recogida",
     dropoff: "Dirección de Destino",
+    dropoffPlaceholder: "Ej: Hotel o dirección en París",
+    dropoffHint: "Indica hotel, dirección exacta o destino de llegada",
+    quotedRoute: "Zona cotizada:",
     flight: "Número de Vuelo o Tren",
     flightHint: "(Si no aplica, escribe N/A)",
     luggage23: "Maletas de 23kg",
@@ -167,7 +195,7 @@ export function StepServiceDetails({
     nextItem: "Siguiente Servicio",
     back: "Volver",
     useSameInfo: "Misma información para todos los servicios",
-    useSameInfoDesc: "Las direcciones, equipaje y pasajeros se aplicarán a todos los servicios.",
+    useSameInfoDesc: "Aplica pasajeros, niños y solicitudes a todos los servicios. Fechas, horas, maletas y número de vuelo se configuran individualmente.",
     addService: "Añadir Servicio",
     addReturn: "Reservar Regreso",
     removeService: "Eliminar este servicio",
@@ -182,15 +210,38 @@ export function StepServiceDetails({
     date: "Fecha",
     time: "Hora",
     applyToAll: "Copiar esta info a todos",
+    returnBadge: "Regreso",
+    sameForEveryoneBadge: "= Misma info para todos",
   };
 
   const item = items[activeItemIndex] ?? items[0];
   const idx = activeItemIndex;
+  const isFirstItem = activeItemIndex === 0;
   const isLastItem = activeItemIndex === items.length - 1;
   const canAddReturn = item?.tipo === "traslado" && !item?.isReturn;
 
+  // Calculate outbound/main transfer date and luggage minimums for return transfers
+  const todayStr = new Date().toISOString().split("T")[0];
+  const mainTransfer = items.find((it) => it.tipo === "traslado" && !it.isReturn) || items[0];
+  const isReturnItem = !!item?.isReturn;
+  const mainTransferDate = (mainTransfer?.date || mainTransfer?.fecha || todayStr).slice(0, 10);
+  const minDate = isReturnItem && mainTransferDate > todayStr ? mainTransferDate : todayStr;
+  const minLuggage23 = isReturnItem ? Number(mainTransfer?.luggage23kg || 0) : 0;
+  const minLuggage10 = isReturnItem ? Number(mainTransfer?.luggage10kg || 0) : 0;
+
   const handleUpdate = (fields: any) => {
-    if (useSameInfo && updateAllItems) {
+    const isIndependentField = 
+      fields.date !== undefined || 
+      fields.fecha !== undefined || 
+      fields.time !== undefined || 
+      fields.hora !== undefined ||
+      fields.luggage23kg !== undefined ||
+      fields.luggage10kg !== undefined ||
+      fields.flightNumber !== undefined ||
+      fields.pickupAddress !== undefined ||
+      fields.dropoffAddress !== undefined;
+
+    if (useSameInfo && updateAllItems && !isIndependentField) {
       updateAllItems(fields);
     } else {
       updateItem(item.id, fields);
@@ -200,14 +251,10 @@ export function StepServiceDetails({
   const handleApplyToAll = () => {
     if (!updateAllItems) return;
     updateAllItems({
-      pickupAddress: item.pickupAddress,
-      dropoffAddress: item.dropoffAddress,
-      flightNumber: item.flightNumber,
       passengers: item.passengers,
       ninos: item.ninos,
       ninosMenores9: item.ninosMenores9,
-      luggage23kg: item.luggage23kg,
-      luggage10kg: item.luggage10kg,
+      specialRequests: item.specialRequests,
     });
   };
 
@@ -270,50 +317,52 @@ export function StepServiceDetails({
             )}
           </div>
 
-          {/* Same info toggle */}
+          {/* Same info toggle (Clean, modern responsive mobile-first card) */}
           <div className={cn(
-            "flex items-start gap-3 p-3 rounded-xl border transition-all",
+            "p-4 rounded-2xl border transition-all space-y-3",
             useSameInfo
-              ? "bg-[#4A0E0E]/5 border-[#4A0E0E]/30"
-              : "bg-gray-50 border-gray-200"
+              ? "bg-[#4A0E0E]/5 border-[#4A0E0E]/30 shadow-sm"
+              : "bg-white border-[#4A0E0E]/15 shadow-sm"
           )}>
-            <Switch
-              id="same-info"
-              checked={useSameInfo}
-              onCheckedChange={(checked) => {
-                setUseSameInfo(checked);
-                if (checked && updateAllItems) {
-                  // Immediately apply current item's info to all
-                  updateAllItems({
-                    pickupAddress: item.pickupAddress,
-                    dropoffAddress: item.dropoffAddress,
-                    flightNumber: item.flightNumber,
-                    passengers: item.passengers,
-                    ninos: item.ninos,
-                    ninosMenores9: item.ninosMenores9,
-                    luggage23kg: item.luggage23kg,
-                    luggage10kg: item.luggage10kg,
-                  });
-                }
-              }}
-              className="mt-0.5"
-            />
-            <div className="flex-1 min-w-0">
-              <Label htmlFor="same-info" className="text-sm font-bold text-[#4A0E0E] cursor-pointer">
-                {texts.useSameInfo}
-              </Label>
-              <p className="text-xs text-muted-foreground mt-0.5">{texts.useSameInfoDesc}</p>
+            <div className="flex items-start gap-3">
+              <Switch
+                id="same-info"
+                checked={useSameInfo}
+                onCheckedChange={(checked) => {
+                  setUseSameInfo(checked);
+                  if (checked && updateAllItems) {
+                    updateAllItems({
+                      passengers: item.passengers,
+                      ninos: item.ninos,
+                      ninosMenores9: item.ninosMenores9,
+                      specialRequests: item.specialRequests,
+                    });
+                  }
+                }}
+                className="mt-0.5 shrink-0 data-[state=checked]:bg-[#4A0E0E]"
+              />
+              <div className="space-y-1 min-w-0 flex-1">
+                <Label htmlFor="same-info" className="text-sm font-bold text-[#4A0E0E] cursor-pointer block leading-snug">
+                  {texts.useSameInfo}
+                </Label>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {texts.useSameInfoDesc}
+                </p>
+              </div>
             </div>
-            {/* Manual "apply to all" button when toggle is off */}
+
+            {/* Manual apply to all button when toggle is off */}
             {!useSameInfo && items.length > 1 && (
-              <button
-                onClick={handleApplyToAll}
-                title={texts.applyToAll}
-                className="flex items-center gap-1 text-[10px] font-bold text-[#4A0E0E]/60 hover:text-[#4A0E0E] uppercase tracking-wide transition-colors shrink-0"
-              >
-                <RefreshCw className="w-3 h-3" />
-                {texts.applyToAll}
-              </button>
+              <div className="pt-2 border-t border-[#4A0E0E]/10 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleApplyToAll}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-[#4A0E0E] bg-[#4A0E0E]/10 hover:bg-[#4A0E0E]/15 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  {texts.applyToAll}
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -334,14 +383,14 @@ export function StepServiceDetails({
                   {items.length > 1 ? ` (${idx + 1}/${items.length})` : ""}
                 </span>
                 {item.isReturn && (
-                  <Badge className="bg-[#4A0E0E]/10 text-[#4A0E0E] border-0 text-[10px]">
+                  <Badge className="bg-[#4A0E0E]/10 text-[#4A0E0E] border-0 text-[10px] font-semibold">
                     <ArrowLeftRight className="w-2.5 h-2.5 mr-1" />
-                    Return
+                    {texts.returnBadge}
                   </Badge>
                 )}
                 {useSameInfo && items.length > 1 && (
-                  <Badge className="bg-blue-100 text-blue-700 border-0 text-[10px]">
-                    = Mismo para todos
+                  <Badge className="bg-blue-100 text-blue-700 border-0 text-[10px] font-semibold">
+                    {texts.sameForEveryoneBadge}
                   </Badge>
                 )}
               </div>
@@ -353,35 +402,51 @@ export function StepServiceDetails({
               {/* Addresses */}
               <div className="grid md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2 font-semibold">
-                    <MapPin className="w-4 h-4 text-[#4A0E0E]" />
-                    {texts.pickup} *
-                  </Label>
+                  <div className="flex justify-between items-baseline gap-2">
+                    <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
+                      <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                      {texts.pickup} *
+                    </Label>
+                    {(item.originLabel || item.origen) && (
+                      <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.originLabel || item.origen}>
+                        {texts.quotedRoute} {item.originLabel || item.origen}
+                      </span>
+                    )}
+                  </div>
                   <Input
-                    placeholder="Ubicación exacta de recogida"
-                    value={item.pickupAddress || ""}
+                    placeholder={texts.pickupPlaceholder || texts.pickup}
+                    value={item.pickupAddress !== undefined && item.pickupAddress !== "" ? item.pickupAddress : (item.originLabel || item.origen || item.originKey || (item.transferDoc?.from) || "")}
                     onChange={(e) => handleUpdate({ pickupAddress: e.target.value })}
                     className={errors[`item_${idx}_pickup`]
                       ? "border-destructive focus-visible:ring-destructive"
                       : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
                   />
+                  <p className="text-[10px] text-muted-foreground">{texts.pickupHint}</p>
                   {errors[`item_${idx}_pickup`] && (
                     <p className="text-xs text-destructive">{errors[`item_${idx}_pickup`]}</p>
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2 font-semibold">
-                    <MapPin className="w-4 h-4 text-[#4A0E0E]" />
-                    {texts.dropoff} *
-                  </Label>
+                  <div className="flex justify-between items-baseline gap-2">
+                    <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
+                      <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                      {texts.dropoff} *
+                    </Label>
+                    {(item.destinationLabel || item.destino) && (
+                      <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.destinationLabel || item.destino}>
+                        {texts.quotedRoute} {item.destinationLabel || item.destino}
+                      </span>
+                    )}
+                  </div>
                   <Input
-                    placeholder="Ubicación exacta de destino"
-                    value={item.dropoffAddress || ""}
+                    placeholder={texts.dropoffPlaceholder || texts.dropoff}
+                    value={item.dropoffAddress !== undefined && item.dropoffAddress !== "" ? item.dropoffAddress : (item.destinationLabel || item.destino || item.destinationKey || (item.transferDoc?.to) || "")}
                     onChange={(e) => handleUpdate({ dropoffAddress: e.target.value })}
                     className={errors[`item_${idx}_dropoff`]
                       ? "border-destructive focus-visible:ring-destructive"
                       : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
                   />
+                  <p className="text-[10px] text-muted-foreground">{texts.dropoffHint}</p>
                   {errors[`item_${idx}_dropoff`] && (
                     <p className="text-xs text-destructive">{errors[`item_${idx}_dropoff`]}</p>
                   )}
@@ -410,30 +475,158 @@ export function StepServiceDetails({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Passengers */}
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.passengers}</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={item.passengers || 1}
-                      onChange={(e) => handleUpdate({ passengers: parseInt(e.target.value) || 1 })}
-                      className={errors[`item_${idx}_passengers`]
-                        ? "border-destructive focus-visible:ring-destructive"
-                        : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                    />
+                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.passengers} *</Label>
+                    
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Disminuir pasajeros"
+                        onClick={() => {
+                          const current = Number(item.passengers || item.pasajeros || 1);
+                          const next = Math.max(1, current - 1);
+                          let autoVeh = item.vehiculo || "coche";
+                          if (next > 6) autoVeh = "van";
+                          else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
+                          handleUpdate({
+                            passengers: next,
+                            pasajeros: next,
+                            vehiculo: autoVeh,
+                            vehicle: autoVeh,
+                            vehicleType: autoVeh,
+                          });
+                        }}
+                        disabled={Number(item.passengers || item.pasajeros || 1) <= 1}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        -
+                      </button>
+
+                      <Input
+                        type="number"
+                        min="1"
+                        max="8"
+                        value={item.passengers === undefined || item.passengers === "" ? "" : item.passengers}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v === "") {
+                            handleUpdate({ passengers: "", pasajeros: "" });
+                            return;
+                          }
+                          const num = Math.min(8, Math.max(1, parseInt(v, 10) || 1));
+                          let autoVeh = item.vehiculo || item.vehicle || item.vehicleType || "coche";
+                          if (num > 6) autoVeh = "van";
+                          else if (num > 4 && autoVeh === "coche") autoVeh = "minivan";
+                          handleUpdate({
+                            passengers: num,
+                            pasajeros: num,
+                            vehiculo: autoVeh,
+                            vehicle: autoVeh,
+                            vehicleType: autoVeh,
+                          });
+                        }}
+                        onBlur={(e) => {
+                          if (e.target.value === "" || Number(e.target.value) < 1) {
+                            handleUpdate({ passengers: 1, pasajeros: 1 });
+                          }
+                        }}
+                        className={cn(
+                          "h-10 text-center font-bold text-sm",
+                          errors[`item_${idx}_passengers`]
+                            ? "border-destructive focus-visible:ring-destructive"
+                            : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                        )}
+                      />
+
+                      <button
+                        type="button"
+                        aria-label="Aumentar pasajeros"
+                        onClick={() => {
+                          const current = Number(item.passengers || item.pasajeros || 1);
+                          const next = Math.min(8, current + 1);
+                          let autoVeh = item.vehiculo || "coche";
+                          if (next > 6) autoVeh = "van";
+                          else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
+                          handleUpdate({
+                            passengers: next,
+                            pasajeros: next,
+                            vehiculo: autoVeh,
+                            vehicle: autoVeh,
+                            vehicleType: autoVeh,
+                          });
+                        }}
+                        disabled={Number(item.passengers || item.pasajeros || 1) >= 8}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    {/* Mensaje fijo de WhatsApp */}
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>{locale === 'es' ? '¿Más de 8 pasajeros?' : locale === 'fr' ? 'Plus de 8 passagers ?' : 'More than 8 passengers?'}</span>
+                      <a
+                        href={`https://wa.me/33778706325?text=${encodeURIComponent(locale === 'es' ? 'Hola, me gustaría cotizar un servicio para más de 8 pasajeros.' : locale === 'fr' ? 'Bonjour, je souhaite réserver pour plus de 8 passagers.' : 'Hello, I would like to request a quote for more than 8 passengers.')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
+                      >
+                        {locale === 'es' ? 'Contactar al WhatsApp' : locale === 'fr' ? 'Contacter sur WhatsApp' : 'Contact on WhatsApp'}
+                      </a>
+                    </div>
                     {errors[`item_${idx}_passengers`] && (
-                      <p className="text-xs text-destructive">{errors[`item_${idx}_passengers`]}</p>
+                      <p className="text-xs text-destructive font-medium">{errors[`item_${idx}_passengers`]}</p>
                     )}
                   </div>
+
+                  {/* Children */}
                   <div className="space-y-2">
                     <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.children}</Label>
-                    <Input
-                      type="number"
-                      min="0"
-                      value={item.ninos || 0}
-                      onChange={(e) => handleUpdate({ ninos: parseInt(e.target.value) || 0 })}
-                      className="border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Disminuir niños"
+                        onClick={() => {
+                          const current = Number(item.ninos || 0);
+                          const next = Math.max(0, current - 1);
+                          handleUpdate({ ninos: next });
+                        }}
+                        disabled={Number(item.ninos || 0) <= 0}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        -
+                      </button>
+                      <Input
+                        type="number"
+                        min="0"
+                        max="8"
+                        value={item.ninos === undefined || item.ninos === 0 ? (item.ninos === "" ? "" : 0) : item.ninos}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          handleUpdate({ ninos: v === "" ? "" : Math.max(0, parseInt(v) || 0) });
+                        }}
+                        onBlur={(e) => {
+                          if (e.target.value === "") {
+                            handleUpdate({ ninos: 0 });
+                          }
+                        }}
+                        className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Aumentar niños"
+                        onClick={() => {
+                          const current = Number(item.ninos || 0);
+                          const next = Math.min(8, current + 1);
+                          handleUpdate({ ninos: next });
+                        }}
+                        disabled={Number(item.ninos || 0) >= 8}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -462,11 +655,26 @@ export function StepServiceDetails({
               {/* Date + Time */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.date} *</Label>
+                  <div className="flex justify-between items-baseline">
+                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.date} *</Label>
+                    {isReturnItem && minDate > todayStr && (
+                      <span className="text-[10px] text-muted-foreground font-medium">
+                        {locale === 'es' ? `(Mín. ida: ${minDate})` : locale === 'fr' ? `(Min. aller : ${minDate})` : `(Min. outbound: ${minDate})`}
+                      </span>
+                    )}
+                  </div>
                   <Input
                     type="date"
+                    min={minDate}
                     value={item.date || ""}
-                    onChange={(e) => handleUpdate({ date: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val && val < minDate) {
+                        handleUpdate({ date: minDate, fecha: minDate });
+                      } else {
+                        handleUpdate({ date: val, fecha: val });
+                      }
+                    }}
                     className={errors[`item_${idx}_date`]
                       ? "border-destructive focus-visible:ring-destructive"
                       : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
@@ -476,11 +684,18 @@ export function StepServiceDetails({
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.time} *</Label>
+                  <div className="flex justify-between items-center">
+                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.time} *</Label>
+                    {item.time && isNightTime(item.time) && (
+                      <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                        🌙 +5€ Nocturno
+                      </span>
+                    )}
+                  </div>
                   <Input
                     type="time"
                     value={item.time || ""}
-                    onChange={(e) => handleUpdate({ time: e.target.value })}
+                    onChange={(e) => handleUpdate({ time: e.target.value, hora: e.target.value })}
                     className={errors[`item_${idx}_time`]
                       ? "border-destructive focus-visible:ring-destructive"
                       : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
@@ -494,30 +709,127 @@ export function StepServiceDetails({
               {/* Luggage */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2 text-xs font-bold text-[#4A0E0E] uppercase">
-                    <Luggage className="w-3.5 h-3.5" />
-                    {texts.luggage23}
-                  </Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={item.luggage23kg || 0}
-                    onChange={(e) => handleUpdate({ luggage23kg: parseInt(e.target.value) || 0 })}
-                    className="border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                  />
+                  <div className="flex justify-between items-baseline">
+                    <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
+                      <Luggage className="w-3.5 h-3.5" />
+                      {texts.luggage23}
+                    </Label>
+                    {isReturnItem && minLuggage23 > 0 && (
+                      <span className="text-[10px] text-muted-foreground font-medium">
+                        {locale === 'es' ? `(Mín. ${minLuggage23} de ida)` : locale === 'fr' ? `(Min. ${minLuggage23} aller)` : `(Min. ${minLuggage23} outbound)`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Disminuir maletas 23kg"
+                      onClick={() => {
+                        const current = Number(item.luggage23kg || 0);
+                        const next = Math.max(minLuggage23, current - 1);
+                        handleUpdate({ luggage23kg: next });
+                      }}
+                      disabled={Number(item.luggage23kg || 0) <= minLuggage23}
+                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                    >
+                      -
+                    </button>
+                    <Input
+                      type="number"
+                      min={minLuggage23}
+                      max="20"
+                      value={item.luggage23kg === undefined || item.luggage23kg === 0 ? (item.luggage23kg === "" ? "" : 0) : item.luggage23kg}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === "") {
+                          handleUpdate({ luggage23kg: "" });
+                        } else {
+                          const num = Math.max(minLuggage23, parseInt(v) || 0);
+                          handleUpdate({ luggage23kg: num });
+                        }
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.value === "" || Number(e.target.value) < minLuggage23) {
+                          handleUpdate({ luggage23kg: minLuggage23 });
+                        }
+                      }}
+                      className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Aumentar maletas 23kg"
+                      onClick={() => {
+                        const current = Number(item.luggage23kg || minLuggage23);
+                        const next = current + 1;
+                        handleUpdate({ luggage23kg: next });
+                      }}
+                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
+
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2 text-xs font-bold text-[#4A0E0E] uppercase">
-                    <Luggage className="w-3.5 h-3.5" />
-                    {texts.luggage10}
-                  </Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={item.luggage10kg || 0}
-                    onChange={(e) => handleUpdate({ luggage10kg: parseInt(e.target.value) || 0 })}
-                    className="border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                  />
+                  <div className="flex justify-between items-baseline">
+                    <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
+                      <Luggage className="w-3.5 h-3.5" />
+                      {texts.luggage10}
+                    </Label>
+                    {isReturnItem && minLuggage10 > 0 && (
+                      <span className="text-[10px] text-muted-foreground font-medium">
+                        {locale === 'es' ? `(Mín. ${minLuggage10} de ida)` : locale === 'fr' ? `(Min. ${minLuggage10} aller)` : `(Min. ${minLuggage10} outbound)`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Disminuir maletas 10kg"
+                      onClick={() => {
+                        const current = Number(item.luggage10kg || 0);
+                        const next = Math.max(minLuggage10, current - 1);
+                        handleUpdate({ luggage10kg: next });
+                      }}
+                      disabled={Number(item.luggage10kg || 0) <= minLuggage10}
+                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                    >
+                      -
+                    </button>
+                    <Input
+                      type="number"
+                      min={minLuggage10}
+                      max="20"
+                      value={item.luggage10kg === undefined || item.luggage10kg === 0 ? (item.luggage10kg === "" ? "" : 0) : item.luggage10kg}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === "") {
+                          handleUpdate({ luggage10kg: "" });
+                        } else {
+                          const num = Math.max(minLuggage10, parseInt(v) || 0);
+                          handleUpdate({ luggage10kg: num });
+                        }
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.value === "" || Number(e.target.value) < minLuggage10) {
+                          handleUpdate({ luggage10kg: minLuggage10 });
+                        }
+                      }}
+                      className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Aumentar maletas 10kg"
+                      onClick={() => {
+                        const current = Number(item.luggage10kg || minLuggage10);
+                        const next = current + 1;
+                        handleUpdate({ luggage10kg: next });
+                      }}
+                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
               </div>
 

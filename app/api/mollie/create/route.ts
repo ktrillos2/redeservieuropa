@@ -151,8 +151,10 @@ export async function POST(req: Request) {
 
         // 👇 Usar transferTitle traducido si viene del frontend (ya formateado según locale)
         const trasladoTitle =
-          src?.transferTitle || // 👈 PRIMERO: usar transferTitle que viene formateado desde el frontend con traducción
+          src?.transferTitle ||
           src?.serviceLabel ||
+          (src?.originLabel && src?.destinationLabel ? `${src.originLabel} → ${src.destinationLabel}` : '') ||
+          (src?.origen && src?.destino ? `${src.origen} → ${src.destino}` : '') ||
           `${src?.pickupAddress || ''}${src?.pickupAddress && src?.dropoffAddress ? ' → ' : ''}${src?.dropoffAddress || ''}`
 
         const serviceType = src.isEvent ? 'evento' : isTour ? 'tour' : 'traslado'

@@ -614,8 +614,8 @@ export function Hero({
   };
 
   // Helpers de precios desde módulo compartido
-  const getBasePrice = (from?: string, to?: string, pax?: number) =>
-    computeTransferPrice(transfersIdx, from, to, pax);
+  const getBasePrice = (from?: string, to?: string, pax?: number, vehiculo?: string) =>
+    computeTransferPrice(transfersIdx, from, to, pax, vehiculo);
 
   // Precio mínimo global entre todas las rutas
   const globalMinBase = useMemo(() => pricingGetGlobalMinBase(), []);
@@ -791,7 +791,7 @@ export function Hero({
 
   const quote = useMemo(() => {
     const pax = parsePassengers(bookingData.pasajeros);
-    const base = getBasePrice(bookingData.origen, bookingData.destino, pax);
+    const base = getBasePrice(bookingData.origen, bookingData.destino, pax, bookingData.vehiculo);
     if (base == null) return null;
     const night = isNightTime(bookingData.hora);
 
@@ -921,7 +921,7 @@ export function Hero({
    // === TRASLADO ===
 if (bookingData.tipoReserva === "traslado") {
   const pax = parsePassengers(bookingData.pasajeros);
-  const base = getBasePrice(bookingData.origen, bookingData.destino, pax) ?? 0;
+  const base = getBasePrice(bookingData.origen, bookingData.destino, pax, bookingData.vehiculo) ?? 0;
   const total = quote?.total ?? base;
 
   const originKey = bookingData.origen;
@@ -983,48 +983,67 @@ if (bookingData.tipoReserva === "traslado") {
 
   console.warn('para testeo',bookingData)
 
-  const data: any = {
-    // --- meta quick ---
-    quickDeposit: true,
-    quickType: "traslado",
-    isTransferQuick: true,
+    const originLabel = getOriginLabel(originKey) || originKey || "";
+    const destinationLabel = getDestinationLabel(destinationKey) || destinationKey || "";
 
-    // --- ruta (claves + labels) ---
-    originKey,
-    destinationKey,
-    originLabel:
-      getOriginLabel(originKey) || originKey || "",
-    destinationLabel:
-      getDestinationLabel(destinationKey) || destinationKey || "",
+    const data: any = {
+      // --- meta quick ---
+      quickDeposit: true,
+      quickType: "traslado",
+      isTransferQuick: true,
+      tipo: "traslado",
+      tipoReserva: "traslado",
 
-    // --- cuándo y quiénes ---
-    date: bookingData.fecha || "",
-    time: bookingData.hora || "",
-    passengers: pax,
-    ninos: bookingData.ninos ?? 0,
-    vehicleType: bookingData.vehiculo || "",
+      // --- ruta (claves + labels) ---
+      originKey,
+      destinationKey,
+      origen: originKey,
+      destino: destinationKey,
+      originLabel,
+      destinationLabel,
+      pickupAddress: bookingData.pickupAddress || originLabel || originKey || "",
+      dropoffAddress: bookingData.dropoffAddress || destinationLabel || destinationKey || "",
 
-    // --- precios ---
-    basePrice: base,
-    totalPrice: Number(total || 0),
+      // --- cuándo y quiénes ---
+      date: bookingData.fecha || "",
+      fecha: bookingData.fecha || "",
+      time: bookingData.hora || "",
+      hora: bookingData.hora || "",
+      passengers: pax,
+      pasajeros: pax,
+      ninos: bookingData.ninos ?? 0,
+      vehicleType: bookingData.vehiculo || "coche",
+      vehiculo: bookingData.vehiculo || "coche",
+      vehicle: bookingData.vehiculo || "coche",
 
-    // --- requisitos de vuelo (para que /pago sepa qué exigir) ---
-    requireFlightInfo: !!flightReq.requireFlightInfo,
-    requireFlightNumber: !!flightReq.requireFlightNumber,
+      // --- precios ---
+      basePrice: base,
+      totalPrice: Number(total || 0),
 
-    // --- datos de vuelo (Hero no los pide; /pago los mostrará/validará si hace falta) ---
-    flight: {
-      number: bookingData.flightNumber || "",
-    },
+      // --- requisitos de vuelo (para que /checkout sepa qué exigir) ---
+      requireFlightInfo: !!flightReq.requireFlightInfo,
+      requireFlightNumber: !!flightReq.requireFlightNumber,
 
-    // --- documento completo del traslado (similar a tourDoc) ---
-    transferDoc,
-  };
+      // --- datos de vuelo ---
+      flight: {
+        number: bookingData.flightNumber || "",
+      },
+      flightNumber: bookingData.flightNumber || "",
 
-  try { localStorage.setItem("bookingData", JSON.stringify(data)); } catch {}
-  router.push("/checkout");
-  return;
-}
+      // --- documento completo del traslado ---
+      transferDoc,
+    };
+
+    try {
+      localStorage.setItem("bookingData", JSON.stringify(data));
+      localStorage.setItem("carritoState", JSON.stringify([{ ...data, id: Date.now() }]));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("cart-updated"));
+      }
+    } catch {}
+    router.push("/checkout");
+    return;
+  }
 
     // === TOUR ===
     const selectedTour =
@@ -1120,7 +1139,13 @@ if (bookingData.tipoReserva === "traslado") {
       totalPrice: Number(initialTotal || 0),
     }
 
-    try { localStorage.setItem("bookingData", JSON.stringify(data)) } catch {}
+    try {
+      localStorage.setItem("bookingData", JSON.stringify(data));
+      localStorage.setItem("carritoState", JSON.stringify([{ ...data, id: Date.now() }]));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("cart-updated"));
+      }
+    } catch {}
 
     router.push(`/checkout${tourSlug ? `?tour=${encodeURIComponent(tourSlug)}` : ""}`)
   } catch (e) {
@@ -1516,12 +1541,20 @@ if (bookingData.tipoReserva === "traslado") {
                               </label>
                               <Select
                                 value={bookingData.pasajeros}
-                                onValueChange={(value) =>
+                                onValueChange={(value) => {
+                                  const num = Number(value);
+                                  let autoVehicle = bookingData.vehiculo;
+                                  if (num > 6) {
+                                    autoVehicle = "van";
+                                  } else if (num > 4 && autoVehicle === "coche") {
+                                    autoVehicle = "minivan";
+                                  }
                                   setBookingData({
                                     ...bookingData,
                                     pasajeros: value,
-                                  })
-                                }
+                                    vehiculo: autoVehicle,
+                                  });
+                                }}
                               >
                                 <SelectTrigger
                                   data-field="pasajeros"
@@ -1533,24 +1566,33 @@ if (bookingData.tipoReserva === "traslado") {
                                   }
                                 >
                                   <SelectValue
-                                    placeholder={`${bookingTexts.passengersMax} ${getVehicleCap(bookingData.vehiculo)})`}
+                                    placeholder={bookingTexts.passengers}
                                   />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-72">
-                                  {Array.from(
-                                    {
-                                      length: getVehicleCap(
-                                        bookingData.vehiculo
-                                      ),
-                                    },
-                                    (_, i) => i + 1
-                                  ).map((n) => (
+                                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                                     <SelectItem key={n} value={String(n)}>
                                       {n} {n === 1 ? bookingTexts.passengersSingular : bookingTexts.passengersPlural}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
+
+                              {/* Mensaje fijo de WhatsApp para más de 8 pasajeros */}
+                              <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span>{locale === 'es' ? '¿Más de 8 pasajeros?' : locale === 'fr' ? 'Plus de 8 passagers ?' : 'More than 8 passengers?'}</span>
+                                <a
+                                  href={`https://wa.me/33778706325?text=${encodeURIComponent(locale === 'es' ? 'Hola, me gustaría cotizar un servicio para más de 8 pasajeros.' : locale === 'fr' ? 'Bonjour, je souhaite réserver pour plus de 8 passagers.' : 'Hello, I would like to request a quote for more than 8 passengers.')}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-bold text-green-500 hover:text-green-400 hover:underline transition-colors"
+                                >
+                                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0020.885 3.488" />
+                                  </svg>
+                                  {locale === 'es' ? 'Contactar al WhatsApp' : locale === 'fr' ? 'Contacter sur WhatsApp' : 'Contact on WhatsApp'}
+                                </a>
+                              </div>
                             </div>
                             {/* Niños */}
                             <div className="space-y-2">
@@ -1606,14 +1648,10 @@ if (bookingData.tipoReserva === "traslado") {
                                 <Select
                                   value={bookingData.vehiculo}
                                   onValueChange={(value) => {
-                                    const cap = getVehicleCap(value);
-                                    const pax = parsePassengers(
-                                      bookingData.pasajeros
-                                    );
-                                    const clamped = Math.min(
-                                      Math.max(pax, 1),
-                                      cap
-                                    );
+                                    const pax = parsePassengers(bookingData.pasajeros);
+                                    let clamped = pax;
+                                    if (value === "coche" && pax > 4) clamped = 4;
+                                    if (value === "minivan" && pax > 6) clamped = 6;
                                     setBookingData({
                                       ...bookingData,
                                       vehiculo: value,
@@ -1628,11 +1666,15 @@ if (bookingData.tipoReserva === "traslado") {
                                     <SelectValue placeholder={bookingTexts.vehiclePlaceholder} />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="coche">{bookingTexts.car}</SelectItem>
-                                    <SelectItem value="minivan">
-                                      {bookingTexts.minivan}
+                                    <SelectItem value="coche" disabled={parsePassengers(bookingData.pasajeros) > 4}>
+                                      {bookingTexts.car.includes('(') ? bookingTexts.car : `${bookingTexts.car} (4 ${bookingTexts.peopleCapacity})`}
                                     </SelectItem>
-                                    <SelectItem value="van">{bookingTexts.van}</SelectItem>
+                                    <SelectItem value="minivan" disabled={parsePassengers(bookingData.pasajeros) > 6}>
+                                      {bookingTexts.minivan.includes('(') ? bookingTexts.minivan : `${bookingTexts.minivan} (6 ${bookingTexts.passengersCapacity})`}
+                                    </SelectItem>
+                                    <SelectItem value="van">
+                                      {bookingTexts.van.includes('(') ? bookingTexts.van : `${bookingTexts.van} (8 ${bookingTexts.passengersCapacity})`}
+                                    </SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>
@@ -1958,14 +2000,10 @@ if (bookingData.tipoReserva === "traslado") {
                                 <Select
                                   value={bookingData.vehiculo}
                                   onValueChange={(value) => {
-                                    const cap = getVehicleCap(value);
-                                    const pax = parsePassengers(
-                                      bookingData.pasajeros
-                                    );
-                                    const clamped = Math.min(
-                                      Math.max(pax, 1),
-                                      cap
-                                    );
+                                    const pax = parsePassengers(bookingData.pasajeros);
+                                    let clamped = pax;
+                                    if (value === "coche" && pax > 4) clamped = 4;
+                                    if (value === "minivan" && pax > 6) clamped = 6;
                                     setBookingData({
                                       ...bookingData,
                                       vehiculo: value,
@@ -1980,14 +2018,14 @@ if (bookingData.tipoReserva === "traslado") {
                                     <SelectValue placeholder={bookingTexts.vehiclePlaceholder} />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="coche">
-                                      {bookingTexts.car} (4 {bookingTexts.peopleCapacity})
+                                    <SelectItem value="coche" disabled={parsePassengers(bookingData.pasajeros) > 4}>
+                                      {bookingTexts.car.includes('(') ? bookingTexts.car : `${bookingTexts.car} (4 ${bookingTexts.peopleCapacity})`}
                                     </SelectItem>
-                                    <SelectItem value="minivan">
-                                      {bookingTexts.minivan} (6 {bookingTexts.passengersCapacity})
+                                    <SelectItem value="minivan" disabled={parsePassengers(bookingData.pasajeros) > 6}>
+                                      {bookingTexts.minivan.includes('(') ? bookingTexts.minivan : `${bookingTexts.minivan} (6 ${bookingTexts.passengersCapacity})`}
                                     </SelectItem>
                                     <SelectItem value="van">
-                                      {bookingTexts.van} (8 {bookingTexts.passengersCapacity})
+                                      {bookingTexts.van.includes('(') ? bookingTexts.van : `${bookingTexts.van} (8 ${bookingTexts.passengersCapacity})`}
                                     </SelectItem>
                                   </SelectContent>
                                 </Select>

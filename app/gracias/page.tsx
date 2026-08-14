@@ -470,6 +470,15 @@ export default function GraciasPage() {
               if (j.orders[0]?.payment?.status) setStatus(j.orders[0].payment.status)
               
               try {
+                // Clear cart once order is confirmed
+                localStorage.removeItem("carritoState");
+                localStorage.removeItem("bookingData");
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("cart-updated"));
+                }
+              } catch {}
+              
+              try {
                 const contact = j.orders[0]?.contact
                 const services = j.orders.flatMap((o: any) => o.services || [])
                 
@@ -795,7 +804,7 @@ export default function GraciasPage() {
             <Link href="/" className="inline-flex justify-center items-center px-8 py-3.5 rounded-xl bg-[#4A0E0E] text-white hover:bg-[#3A0B0B] font-bold tracking-wide transition-all shadow-md hover:shadow-lg w-full sm:w-auto text-sm uppercase">
               {tr.buttons.backHome}
             </Link>
-            <a href="https://wa.me/33695587787" target="_blank" rel="noopener noreferrer" className="inline-flex justify-center items-center px-8 py-3.5 rounded-xl bg-white border-2 border-[#4A0E0E] text-[#4A0E0E] hover:bg-slate-50 font-bold tracking-wide transition-all shadow-sm hover:shadow-md w-full sm:w-auto text-sm uppercase">
+            <a href="https://wa.me/33778706325" target="_blank" rel="noopener noreferrer" className="inline-flex justify-center items-center px-8 py-3.5 rounded-xl bg-white border-2 border-[#4A0E0E] text-[#4A0E0E] hover:bg-slate-50 font-bold tracking-wide transition-all shadow-sm hover:shadow-md w-full sm:w-auto text-sm uppercase">
               {tr.buttons.contact}
             </a>
           </div>

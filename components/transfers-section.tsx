@@ -183,6 +183,10 @@ export function TransfersSection() {
   }
 
   localStorage.setItem("bookingData", JSON.stringify(bookingData))
+  localStorage.setItem("carritoState", JSON.stringify([{ ...bookingData, id: Date.now() }]))
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("cart-updated"))
+  }
   router.push("/checkout")
 }
 

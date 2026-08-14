@@ -167,7 +167,8 @@ export function computeTransferPrice(
   indexes: TransfersIndexes,
   from?: string,
   to?: string,
-  pax?: number
+  pax?: number,
+  vehiculo?: string
 ): number | null {
   if (!from || !to) return null
 
@@ -184,7 +185,14 @@ export function computeTransferPrice(
   const p7 = Number((doc as any).priceP7 || p6)
   const p8 = Number((doc as any).priceP8 || p7)
 
-  if (n <= 4) return p4
+  // Si son 1 a 4 pasajeros y seleccionan minivan (80€) o van (95€)
+  if (n <= 4) {
+    if (vehiculo === "minivan") return 80
+    if (vehiculo === "van") return 95
+    return p4
+  }
+
+  // De 5 en adelante se manejan las tarifas normales
   if (n === 5) return p5
   if (n === 6) return p6
   if (n === 7) return p7

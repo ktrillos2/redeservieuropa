@@ -21,7 +21,7 @@ import { Metadata } from "next";
 // This is a client component, so we can't export Metadata directly if it was a server component, 
 // For now, I'll add the H1 clearly in the component.
 
-function computeFromTransferDoc(pax: number, doc: any) {
+function computeFromTransferDoc(pax: number, doc: any, vehiculo?: string) {
   const n = Math.max(1, Math.floor(Number(pax) || 1));
   const p4 = Number(doc?.priceP4 || 0);
   const p5 = Number(doc?.priceP5 || p4);
@@ -29,7 +29,14 @@ function computeFromTransferDoc(pax: number, doc: any) {
   const p7 = Number(doc?.priceP7 || p6);
   const p8 = Number(doc?.priceP8 || p7);
 
-  if (n <= 4) return p4;
+  // Si son 1 a 4 pasajeros y seleccionan minivan (80€) o van (95€)
+  if (n <= 4) {
+    if (vehiculo === "minivan") return 80;
+    if (vehiculo === "van") return 95;
+    return p4;
+  }
+
+  // De 5 en adelante se manejan las tarifas normales
   if (n === 5) return p5;
   if (n === 6) return p6;
   if (n === 7) return p7;
@@ -50,63 +57,104 @@ export default function CheckoutPage() {
   const { toast } = useToast();
   const { locale } = useTranslation();
 
-  // Load data from localStorage
+  // Load data from localStorage and initialize cart
   useEffect(() => {
     try {
       const savedBooking = localStorage.getItem("bookingData");
       const savedCart = localStorage.getItem("carritoState");
       
-      if (savedBooking) {
-        const parsed = JSON.parse(savedBooking);
-        setBookingData(parsed);
-      }
-      
+      let cart: any[] = [];
       if (savedCart) {
-        const parsed = JSON.parse(savedCart);
-        setCarritoState(parsed);
+        try {
+          const parsed = JSON.parse(savedCart);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cart = parsed;
+          }
+        } catch {}
+      }
+
+      if (savedBooking) {
+        try {
+          const parsed = JSON.parse(savedBooking);
+          setBookingData(parsed);
+          if (cart.length === 0) {
+            const initialPickup = parsed.pickupAddress || parsed.originLabel || parsed.origen || parsed.originKey || (parsed.transferDoc?.from) || "";
+            const initialDropoff = parsed.dropoffAddress || parsed.destinationLabel || parsed.destino || parsed.destinationKey || (parsed.transferDoc?.to) || "";
+            const initialItem = {
+              ...parsed,
+              id: parsed.id || Date.now(),
+              tipo: parsed.tipo || (parsed.isEvent || parsed.tourId || parsed.tourDoc ? "tour" : "traslado"),
+              passengers: Number(parsed.passengers || parsed.pasajeros || 1),
+              pasajeros: Number(parsed.passengers || parsed.pasajeros || 1),
+              date: parsed.date || parsed.fecha || "",
+              time: parsed.time || parsed.hora || "",
+              origen: parsed.origen || parsed.originKey || "",
+              destino: parsed.destino || parsed.destinationKey || "",
+              originLabel: parsed.originLabel || parsed.origen || "",
+              destinationLabel: parsed.destinationLabel || parsed.destino || "",
+              pickupAddress: initialPickup,
+              dropoffAddress: initialDropoff,
+              vehiculo: parsed.vehiculo || parsed.vehicleType || "coche",
+              vehicleType: parsed.vehiculo || parsed.vehicleType || "coche",
+              totalPrice: parsed.totalPrice || parsed.basePrice || 0,
+              basePrice: parsed.basePrice || parsed.totalPrice || 0,
+              serviceLabel: parsed.serviceLabel || (parsed.origen && parsed.destino ? `${parsed.origen} → ${parsed.destino}` : ""),
+            };
+            cart = [initialItem];
+            localStorage.setItem("carritoState", JSON.stringify(cart));
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new Event("cart-updated"));
+            }
+          }
+        } catch {}
+      }
+
+      if (cart.length > 0) {
+        setCarritoState(cart);
       }
     } catch (e) {
       console.error("Error loading checkout data", e);
     }
   }, []);
 
-  // Compute items for the summary
+  // Compute items for the summary & forms
   const items = useMemo(() => {
-    const list = [...carritoState];
-    // If cart is empty, use the main booking data as a single item if it exists
-    if (list.length === 0 && bookingData) {
-      list.push({
-        ...bookingData,
-        id: bookingData.id || 1, // stable id to prevent remounting components
-        tipo: bookingData.isEvent || bookingData.tourId || bookingData.tourDoc ? "tour" : "traslado",
-      });
-    }
+    const list = carritoState.length > 0 ? [...carritoState] : (bookingData ? [{
+      ...bookingData,
+      id: bookingData.id || 1,
+      tipo: bookingData.isEvent || bookingData.tourId || bookingData.tourDoc ? "tour" : "traslado",
+      passengers: Number(bookingData.passengers || bookingData.pasajeros || 1),
+      pasajeros: Number(bookingData.passengers || bookingData.pasajeros || 1),
+      pickupAddress: bookingData.pickupAddress || bookingData.originLabel || bookingData.origen || bookingData.originKey || (bookingData.transferDoc?.from) || "",
+      dropoffAddress: bookingData.dropoffAddress || bookingData.destinationLabel || bookingData.destino || bookingData.destinationKey || (bookingData.transferDoc?.to) || "",
+    }] : []);
     
-    // Recalculate price dynamically for each item to handle passenger count changes
+    // Recalculate price dynamically for each item to handle passenger count and time changes
     return list.map(item => {
       let base = 0;
       let nightCharge = 0;
       let bulkyLuggageSurcharge = 0;
 
-      const pax = Number(item.passengers || 1);
+      const pax = Number(item.passengers || item.pasajeros || 1);
+      const veh = item.vehiculo || item.vehicle || item.vehicleType || (pax > 6 ? "van" : pax > 4 ? "minivan" : "coche");
       
       if (item.tipo === "tour" || item.isTourQuick || item.isEvent) {
         if (item.isEvent && typeof item.pricePerPerson === "number") {
           base = item.pricePerPerson * pax;
         } else if (item.tourDoc) {
           base = computePriceForPax(pax, item.tourDoc) || Number(item.basePrice || item.totalPrice || 0);
-        } else if (item.tourData) { // from bookingData structure
+        } else if (item.tourData) {
           base = computePriceForPax(pax, item.tourData) || Number(item.basePrice || item.totalPrice || 0);
         } else {
-          base = Number(item.basePrice || item.totalPrice || 0); // fallback
+          base = Number(item.basePrice || item.totalPrice || 0);
         }
       } else {
-        const from = item.origen;
-        const to = item.destino;
+        const from = item.origen || item.originKey;
+        const to = item.destino || item.destinationKey;
         if (item.transferDoc) {
-          base = computeFromTransferDoc(pax, item.transferDoc);
+          base = computeFromTransferDoc(pax, item.transferDoc, veh);
         } else if (from && to) {
-          const tPrice = calcBaseTransferPrice(from, to, pax);
+          const tPrice = calcBaseTransferPrice(from, to, pax, veh);
           if (typeof tPrice === "number") base = tPrice;
           else base = Number(item.basePrice || item.totalPrice || 0);
         } else {
@@ -114,7 +162,8 @@ export default function CheckoutPage() {
         }
       }
 
-      if (isNightTime(item.time)) {
+      const itemTime = item.time || item.hora;
+      if (itemTime && isNightTime(itemTime)) {
         nightCharge = 5;
       }
       
@@ -126,6 +175,11 @@ export default function CheckoutPage() {
       
       return {
         ...item,
+        passengers: pax,
+        pasajeros: pax,
+        pickupAddress: item.pickupAddress || item.originLabel || item.origen || item.originKey || (item.transferDoc?.from) || "",
+        dropoffAddress: item.dropoffAddress || item.destinationLabel || item.destino || item.destinationKey || (item.transferDoc?.to) || "",
+        basePrice: base,
         totalPrice: total > 0 ? total : item.totalPrice,
         nightCharge,
         bulkyLuggageSurcharge
@@ -133,7 +187,7 @@ export default function CheckoutPage() {
     });
   }, [carritoState, bookingData]);
 
-  // Pricing calculation logic (simplified or extracted from pago/page.tsx)
+  // Pricing calculation logic
   const getDepositPercent = (item: any): number => {
     const tipo = (item?.tipo || item?.quickType || item?.tourDoc?.type || "").toLowerCase();
     if (tipo === "tour" || item?.isTourQuick || item?.tourId || item?.tourDoc) return 0.2;
@@ -153,26 +207,218 @@ export default function CheckoutPage() {
 
   const updateContactData = (fields: any) => {
     setBookingData((prev: any) => ({ ...prev, ...fields }));
-    // Also update in items if necessary, but usually contact is global
   };
 
-  const updateItemDetail = (id: number, fields: any) => {
-    setCarritoState((prev) => prev.map(item => item.id === id ? { ...item, ...fields } : item));
-    if (bookingData && items.length === 1) {
+  const updateItemDetail = (id: any, fields: any) => {
+    // Clear field errors dynamically
+    setErrors((prev) => {
+      const copy = { ...prev };
+      Object.keys(fields).forEach((f) => {
+        delete copy[`item_${activeItemIndex}_${f}`];
+        if (f === "passengers" || f === "pasajeros") delete copy[`item_${activeItemIndex}_passengers`];
+        if (f === "pickupAddress") delete copy[`item_${activeItemIndex}_pickup`];
+        if (f === "dropoffAddress") delete copy[`item_${activeItemIndex}_dropoff`];
+        if (f === "flightNumber") delete copy[`item_${activeItemIndex}_flight`];
+        if (f === "date" || f === "fecha") delete copy[`item_${activeItemIndex}_date`];
+        if (f === "time" || f === "hora") delete copy[`item_${activeItemIndex}_time`];
+        if (f === "ninosMenores9") delete copy[`item_${activeItemIndex}_ninosMenores9`];
+      });
+      return copy;
+    });
+
+    setCarritoState((prev) => {
+      const next = prev.map((item, idx) => {
+        const matchesId = item.id === id || String(item.id) === String(id);
+        const matchesIdx = idx === activeItemIndex;
+        if (matchesId || (!item.id && matchesIdx)) {
+          const paxVal = fields.passengers !== undefined 
+            ? Number(fields.passengers) 
+            : (fields.pasajeros !== undefined ? Number(fields.pasajeros) : Number(item.passengers || item.pasajeros || 1));
+          
+          let autoVeh = fields.vehiculo || fields.vehicle || fields.vehicleType || item.vehiculo || item.vehicle || item.vehicleType || "coche";
+          if (paxVal > 6) autoVeh = "van";
+          else if (paxVal > 4 && autoVeh === "coche") autoVeh = "minivan";
+
+          return {
+            ...item,
+            ...fields,
+            passengers: paxVal,
+            pasajeros: paxVal,
+            vehiculo: autoVeh,
+            vehicle: autoVeh,
+            vehicleType: autoVeh,
+            ...(fields.ninos !== undefined ? { ninos: Number(fields.ninos) } : {}),
+            ...(fields.ninosMenores9 !== undefined ? { ninosMenores9: fields.ninosMenores9 } : {}),
+            ...(fields.date ? { fecha: fields.date, date: fields.date } : {}),
+            ...(fields.fecha ? { date: fields.fecha, fecha: fields.fecha } : {}),
+            ...(fields.time ? { hora: fields.time, time: fields.time } : {}),
+            ...(fields.hora ? { time: fields.hora, hora: fields.hora } : {}),
+          };
+        }
+        return item;
+      });
+
+      const todayStr = new Date().toISOString().split("T")[0];
+
+      // If outbound/main transfer changes luggage or date, return transfer must have at least that amount & date
+      const adjusted = next.map((item) => {
+        if (item.tipo === "traslado" && item.isReturn) {
+          const mainTr = next.find((it) => it.tipo === "traslado" && !it.isReturn) || next[0];
+          const min23 = Number(mainTr?.luggage23kg || 0);
+          const min10 = Number(mainTr?.luggage10kg || 0);
+          const current23 = item.luggage23kg !== undefined ? Number(item.luggage23kg) : min23;
+          const current10 = item.luggage10kg !== undefined ? Number(item.luggage10kg) : min10;
+
+          const mainDate = (mainTr?.date || mainTr?.fecha || todayStr).slice(0, 10);
+          const currentDate = (item.date || item.fecha || "").slice(0, 10);
+          const validDate = (!currentDate || (mainDate && currentDate < mainDate)) ? mainDate : currentDate;
+
+          return {
+            ...item,
+            date: validDate,
+            fecha: validDate,
+            luggage23kg: Math.max(min23, current23),
+            luggage10kg: Math.max(min10, current10),
+          };
+        }
+        return item;
+      });
+
+      try {
+        localStorage.setItem("carritoState", JSON.stringify(adjusted));
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("cart-updated"));
+      } catch {}
+      return adjusted;
+    });
+    if (bookingData && activeItemIndex === 0) {
        setBookingData((prev: any) => ({ ...prev, ...fields }));
     }
   };
 
   const updateAllItemsDetail = (fields: any) => {
-    setCarritoState((prev) => prev.map(item => ({ ...item, ...fields })));
+    // Clear all field errors dynamically
+    setErrors((prev) => {
+      const copy = { ...prev };
+      items.forEach((_, idx) => {
+        Object.keys(fields).forEach((f) => {
+          delete copy[`item_${idx}_${f}`];
+          if (f === "passengers" || f === "pasajeros") delete copy[`item_${idx}_passengers`];
+          if (f === "pickupAddress") delete copy[`item_${idx}_pickup`];
+          if (f === "dropoffAddress") delete copy[`item_${idx}_dropoff`];
+          if (f === "flightNumber") delete copy[`item_${idx}_flight`];
+          if (f === "ninosMenores9") delete copy[`item_${idx}_ninosMenores9`];
+        });
+      });
+      return copy;
+    });
+
+    // NOTE: NEVER broadcast date, fecha, time, hora, luggage23kg, luggage10kg, flightNumber, pickupAddress, dropoffAddress across all items
+    const { date, fecha, time, hora, luggage23kg, luggage10kg, flightNumber, pickupAddress, dropoffAddress, ...sharedFields } = fields;
+
+    setCarritoState((prev) => {
+      const next = prev.map(item => {
+        const paxVal = sharedFields.passengers !== undefined 
+          ? Number(sharedFields.passengers) 
+          : (sharedFields.pasajeros !== undefined ? Number(sharedFields.pasajeros) : Number(item.passengers || item.pasajeros || 1));
+        
+        let autoVeh = sharedFields.vehiculo || sharedFields.vehicle || sharedFields.vehicleType || item.vehiculo || item.vehicle || item.vehicleType || "coche";
+        if (paxVal > 6) autoVeh = "van";
+        else if (paxVal > 4 && autoVeh === "coche") autoVeh = "minivan";
+
+        return {
+          ...item,
+          ...sharedFields,
+          passengers: paxVal,
+          pasajeros: paxVal,
+          vehiculo: autoVeh,
+          vehicle: autoVeh,
+          vehicleType: autoVeh,
+          ...(sharedFields.ninos !== undefined ? { ninos: Number(sharedFields.ninos) } : {}),
+          ...(sharedFields.ninosMenores9 !== undefined ? { ninosMenores9: sharedFields.ninosMenores9 } : {}),
+        };
+      });
+      try {
+        localStorage.setItem("carritoState", JSON.stringify(next));
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("cart-updated"));
+      } catch {}
+      return next;
+    });
     if (bookingData) {
-      setBookingData((prev: any) => ({ ...prev, ...fields }));
+      setBookingData((prev: any) => ({ ...prev, ...sharedFields }));
     }
   };
 
   const handleAddQuote = (newItem: any) => {
     setCarritoState(prev => {
-      const next = [...prev, newItem];
+      let baseList = [...prev];
+      if (baseList.length === 0) {
+        try {
+          const stored = localStorage.getItem("carritoState");
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              baseList = parsed;
+            }
+          }
+        } catch {}
+      }
+      if (baseList.length === 0 && bookingData) {
+        const initialPickup = bookingData.pickupAddress || bookingData.originLabel || bookingData.origen || bookingData.originKey || (bookingData.transferDoc?.from) || "";
+        const initialDropoff = bookingData.dropoffAddress || bookingData.destinationLabel || bookingData.destino || bookingData.destinationKey || (bookingData.transferDoc?.to) || "";
+        baseList = [{
+          ...bookingData,
+          id: bookingData.id || 1,
+          tipo: bookingData.tipo || (bookingData.isEvent || bookingData.tourId || bookingData.tourDoc ? "tour" : "traslado"),
+          passengers: Number(bookingData.passengers || bookingData.pasajeros || 1),
+          pasajeros: Number(bookingData.passengers || bookingData.pasajeros || 1),
+          date: bookingData.date || bookingData.fecha || "",
+          time: bookingData.time || bookingData.hora || "",
+          origen: bookingData.origen || bookingData.originKey || "",
+          destino: bookingData.destino || bookingData.destinationKey || "",
+          originLabel: bookingData.originLabel || bookingData.origen || "",
+          destinationLabel: bookingData.destinationLabel || bookingData.destino || "",
+          pickupAddress: initialPickup,
+          dropoffAddress: initialDropoff,
+          vehiculo: bookingData.vehiculo || bookingData.vehicleType || "coche",
+          vehicleType: bookingData.vehiculo || bookingData.vehicleType || "coche",
+          totalPrice: bookingData.totalPrice || bookingData.basePrice || 0,
+          basePrice: bookingData.basePrice || bookingData.totalPrice || 0,
+          serviceLabel: bookingData.serviceLabel || (bookingData.origen && bookingData.destino ? `${bookingData.origen} → ${bookingData.destino}` : ""),
+        }];
+      }
+
+      const baseItem = baseList.length > 0 ? baseList[0] : (bookingData || {});
+      const fallbackPax = Number(baseItem.passengers || baseItem.pasajeros || 1);
+      const fallbackNinos = Number(baseItem.ninos || 0);
+      const fallbackNinosAges = baseItem.ninosMenores9 || "";
+      const paxVal = Number(newItem.passengers || newItem.pasajeros || fallbackPax || 1);
+
+      let autoVeh = newItem.vehiculo || newItem.vehicleType || baseItem.vehiculo || "coche";
+      if (paxVal > 6) autoVeh = "van";
+      else if (paxVal > 4 && autoVeh === "coche") autoVeh = "minivan";
+
+      const normalizedItem = {
+        ...newItem,
+        id: newItem.id || Date.now(),
+        passengers: paxVal,
+        pasajeros: paxVal,
+        ninos: newItem.ninos !== undefined ? Number(newItem.ninos) : fallbackNinos,
+        ninosMenores9: newItem.ninosMenores9 || fallbackNinosAges,
+        date: newItem.date || newItem.fecha || baseItem.date || baseItem.fecha || "",
+        time: newItem.time || newItem.hora || baseItem.time || baseItem.hora || "",
+        origen: newItem.origen || newItem.originKey || "",
+        destino: newItem.destino || newItem.destinationKey || "",
+        pickupAddress: newItem.pickupAddress || baseItem.dropoffAddress || baseItem.pickupAddress || "",
+        dropoffAddress: newItem.dropoffAddress || baseItem.pickupAddress || baseItem.dropoffAddress || "",
+        vehiculo: autoVeh,
+        vehicle: autoVeh,
+        vehicleType: autoVeh,
+      };
+      const next = [...baseList, normalizedItem];
+      try {
+        localStorage.setItem("carritoState", JSON.stringify(next));
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("cart-updated"));
+      } catch {}
       setActiveItemIndex(next.length - 1);
       return next;
     });
@@ -185,7 +431,10 @@ export default function CheckoutPage() {
   const handleRemoveItem = (id: number) => {
     setCarritoState(prev => {
       const next = prev.filter(item => item.id !== id);
-      // Adjust active index if needed
+      try {
+        localStorage.setItem("carritoState", JSON.stringify(next));
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("cart-updated"));
+      } catch {}
       if (activeItemIndex >= next.length) {
         setActiveItemIndex(Math.max(0, next.length - 1));
       }
@@ -197,23 +446,37 @@ export default function CheckoutPage() {
     });
   };
 
-  // Pre-configures a return transfer by inverting origin/destination
+  // Pre-configures a return transfer by inverting origin/destination & addresses
   const handleAddReturn = (sourceItem: any) => {
+    const returnFrom = sourceItem.destino || sourceItem.destinationKey || "";
+    const returnTo = sourceItem.origen || sourceItem.originKey || "";
+    const returnFromLabel = sourceItem.destinationLabel || sourceItem.destino || "";
+    const returnToLabel = sourceItem.originLabel || sourceItem.origen || "";
+
     const returnItem = {
       ...sourceItem,
       id: Date.now(),
-      origen: sourceItem.destino,
-      destino: sourceItem.origen,
+      origen: returnFrom,
+      destino: returnTo,
+      originKey: returnFrom,
+      destinationKey: returnTo,
+      originLabel: returnFromLabel,
+      destinationLabel: returnToLabel,
       pickupAddress: sourceItem.dropoffAddress || "",
       dropoffAddress: sourceItem.pickupAddress || "",
-      date: "",
-      time: "",
+      date: sourceItem.date || sourceItem.fecha || "",
+      time: sourceItem.time || sourceItem.hora || "",
       flightNumber: "",
       specialRequests: "",
-      serviceLabel: sourceItem.serviceLabel
-        ? `${locale === "es" ? "Regreso" : locale === "en" ? "Return" : "Retour"}: ${sourceItem.serviceLabel}`
-        : (locale === "es" ? "Traslado de Regreso" : locale === "en" ? "Return Transfer" : "Transfert Retour"),
-      serviceSubLabel: locale === "es" ? "Traslado de Regreso" : locale === "en" ? "Return Transfer" : "Transfert Retour",
+      passengers: Number(sourceItem.passengers || sourceItem.pasajeros || 1),
+      pasajeros: Number(sourceItem.passengers || sourceItem.pasajeros || 1),
+      ninos: Number(sourceItem.ninos || 0),
+      ninosMenores9: sourceItem.ninosMenores9 || "",
+      vehiculo: sourceItem.vehiculo || sourceItem.vehicleType || "coche",
+      serviceLabel: returnFromLabel && returnToLabel
+        ? `${returnFromLabel} → ${returnToLabel}`
+        : `${locale === "es" ? "Regreso" : locale === "en" ? "Return" : "Retour"}: ${sourceItem.serviceLabel || ""}`,
+      serviceSubLabel: `Traslado: ${returnFromLabel || returnFrom} → ${returnToLabel || returnTo}`,
       isReturn: true,
     };
     handleAddQuote(returnItem);
@@ -222,34 +485,49 @@ export default function CheckoutPage() {
 
   const validateStep = (s: number) => {
     const newErrors: Record<string, string> = {};
+    const errorServiceIndexes: number[] = [];
+    const reqText = locale === 'es' ? "Requerido" : locale === 'fr' ? "Requis" : "Required";
+    const dirReqText = locale === 'es' ? "Dirección requerida" : locale === 'fr' ? "Adresse requise" : "Address required";
+    const flightReqText = locale === 'es' ? "Número de vuelo requerido" : locale === 'fr' ? "Numéro de vol requis" : "Flight number required";
+    const dateReqText = locale === 'es' ? "Fecha requerida" : locale === 'fr' ? "Date requise" : "Date required";
+    const timeReqText = locale === 'es' ? "Hora requerida" : locale === 'fr' ? "Heure requise" : "Time required";
+    const agesReqText = locale === 'es' ? "Las edades son requeridas" : locale === 'fr' ? "Âges des enfants requis" : "Children ages required";
+
     if (s === 1) {
-      if (!bookingData?.contactName?.trim()) newErrors.contactName = "El nombre es obligatorio";
+      if (!bookingData?.contactName?.trim()) newErrors.contactName = locale === 'es' ? "El nombre es obligatorio" : locale === 'fr' ? "Le nom est obligatoire" : "Name is required";
       
       if (!bookingData?.contactEmail?.trim()) {
-        newErrors.contactEmail = "El email es obligatorio";
+        newErrors.contactEmail = locale === 'es' ? "El email es obligatorio" : locale === 'fr' ? "L'email est obligatoire" : "Email is required";
       } else {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         if (!emailRegex.test(String(bookingData.contactEmail))) {
-          newErrors.contactEmail = "Formato de email inválido";
+          newErrors.contactEmail = locale === 'es' ? "Formato de email inválido" : locale === 'fr' ? "Format d'email invalide" : "Invalid email format";
         }
       }
 
       if (!bookingData?.contactPhone?.trim()) {
-        newErrors.contactPhone = "El teléfono es obligatorio";
+        newErrors.contactPhone = locale === 'es' ? "El teléfono es obligatorio" : locale === 'fr' ? "Le téléphone est obligatoire" : "Phone is required";
       } else {
         if (String(bookingData.contactPhone).replace(/\D/g, "").length < 6) {
-          newErrors.contactPhone = "Teléfono inválido";
+          newErrors.contactPhone = locale === 'es' ? "Teléfono inválido" : locale === 'fr' ? "Téléphone invalide" : "Invalid phone number";
         }
       }
     } else if (s === 2) {
       items.forEach((item, idx) => {
+        let hasItemError = false;
         const isEvent = Boolean(item.isEvent);
         
         // Direcciones
         const needsAddresses = !isEvent; 
         if (needsAddresses) {
-          if (!item.pickupAddress?.trim()) newErrors[`item_${idx}_pickup`] = "Dirección requerida";
-          if (!item.dropoffAddress?.trim()) newErrors[`item_${idx}_dropoff`] = "Dirección requerida";
+          if (!item.pickupAddress?.trim()) {
+            newErrors[`item_${idx}_pickup`] = dirReqText;
+            hasItemError = true;
+          }
+          if (!item.dropoffAddress?.trim()) {
+            newErrors[`item_${idx}_dropoff`] = dirReqText;
+            hasItemError = true;
+          }
         }
 
         // Vuelo
@@ -263,31 +541,76 @@ export default function CheckoutPage() {
           item.tourData?.requirements?.requireFlightNumber === true;
 
         if (explicitFlightReq && !item.flightNumber?.trim()) {
-          newErrors[`item_${idx}_flight`] = "Número de vuelo requerido";
+          newErrors[`item_${idx}_flight`] = flightReqText;
+          hasItemError = true;
         }
 
         // Básicos
-        if (!item.date) newErrors[`item_${idx}_date`] = "Fecha requerida";
-        if (!item.time) newErrors[`item_${idx}_time`] = "Hora requerida";
-        if (!item.passengers || Number(item.passengers) <= 0) newErrors[`item_${idx}_passengers`] = "Requerido";
+        if (!item.date) {
+          newErrors[`item_${idx}_date`] = dateReqText;
+          hasItemError = true;
+        }
+        if (!item.time) {
+          newErrors[`item_${idx}_time`] = timeReqText;
+          hasItemError = true;
+        }
+        if (!item.passengers || Number(item.passengers) <= 0) {
+          newErrors[`item_${idx}_passengers`] = reqText;
+          hasItemError = true;
+        }
         
         if (Number(item.ninos) > 0 && !item.ninosMenores9?.trim()) {
-          newErrors[`item_${idx}_ninosMenores9`] = "Las edades son requeridas";
+          newErrors[`item_${idx}_ninosMenores9`] = agesReqText;
+          hasItemError = true;
+        }
+
+        if (hasItemError) {
+          errorServiceIndexes.push(idx);
         }
       });
     }
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return {
+      isValid: Object.keys(newErrors).length === 0,
+      errorServiceIndexes,
+    };
   };
 
   const handleNext = () => {
-    if (validateStep(step)) {
+    const { isValid, errorServiceIndexes } = validateStep(step);
+    if (isValid) {
       setStep(prev => prev + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
+      if (step === 2 && errorServiceIndexes && errorServiceIndexes.length > 0) {
+        // Switch to the first service that has an error
+        setActiveItemIndex(errorServiceIndexes[0]);
+
+        const serviceNames = errorServiceIndexes.map((idx) => {
+          const it = items[idx];
+          if (it?.tipo === "tour") {
+            return `Tour ${idx + 1}`;
+          }
+          return `Traslado ${idx + 1}${it?.isReturn ? " (Regreso)" : ""}`;
+        });
+
+        const desc = locale === "es"
+          ? `Faltan datos obligatorios en: ${serviceNames.join(", ")}. Por favor revísalos para continuar.`
+          : locale === "fr"
+          ? `Informations obligatoires manquantes dans : ${serviceNames.join(", ")}. Veuillez les vérifier.`
+          : `Required information missing in: ${serviceNames.join(", ")}. Please check them to continue.`;
+
+        toast({
+          title: locale === "es" ? "Campos requeridos pendientes" : locale === "fr" ? "Champs obligatoires manquants" : "Missing required fields",
+          description: desc,
+          variant: "destructive",
+        });
+        return;
+      }
+
       toast({
-        title: "Campos faltantes",
-        description: "Por favor completa todos los campos obligatorios.",
+        title: locale === "es" ? "Campos faltantes" : locale === "fr" ? "Champs manquants" : "Missing fields",
+        description: locale === "es" ? "Por favor completa todos los campos obligatorios." : locale === "fr" ? "Veuillez remplir tous les champs obligatoires." : "Please fill in all required fields.",
         variant: "destructive",
       });
     }
@@ -348,6 +671,11 @@ export default function CheckoutPage() {
 
       const data = await res.json();
       if (data.checkoutUrl) {
+        if (data.id) {
+          try {
+            localStorage.setItem("lastPaymentId", data.id);
+          } catch {}
+        }
         window.location.href = data.checkoutUrl;
       } else {
         throw new Error(data.error || "Error al crear el pago");
@@ -378,8 +706,8 @@ export default function CheckoutPage() {
 
       <main className="flex-grow pt-40 pb-12 lg:pt-48 container mx-auto px-4 max-w-7xl">
         <div className="flex flex-col lg:flex-row gap-8 h-full items-start w-full">
-          {/* Left Column: Steps and Form */}
-          <div className="flex-grow w-full lg:w-2/3 space-y-8">
+          {/* Left Column: Steps and Form (order-2 on mobile, order-1 on desktop) */}
+          <div className="order-2 lg:order-1 flex-grow w-full lg:w-2/3 space-y-8">
             {/* Step Indicator */}
             <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-[#4A0E0E]/10">
               {steps.map((s, idx) => (
@@ -462,8 +790,8 @@ export default function CheckoutPage() {
             </Card>
           </div>
 
-          {/* Right Column: Summary (Sticky) */}
-          <aside className="w-full lg:w-1/3">
+          {/* Right Column: Summary (order-1 on mobile, order-2 on desktop) */}
+          <aside className="order-1 lg:order-2 w-full lg:w-1/3">
             <div className="sticky top-32">
               <CheckoutSummary 
                 items={items} 

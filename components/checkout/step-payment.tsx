@@ -113,6 +113,18 @@ export function StepPayment({ onBack, onConfirm, isProcessing, deposit, total }:
     { id: "cash", name: texts.cash, icon: Landmark, description: texts.cashNote },
   ];
 
+  const fmtMoney = (n: number | string | undefined | null) => {
+    const num = Number(n || 0);
+    try {
+      return new Intl.NumberFormat("es-ES", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(isFinite(num) ? num : 0);
+    } catch {
+      return String(Math.round((isFinite(num) ? num : 0) * 100) / 100);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
       <div className="space-y-2">
@@ -170,12 +182,12 @@ export function StepPayment({ onBack, onConfirm, isProcessing, deposit, total }:
         <div className="text-sm space-y-2">
            <div className="flex justify-between">
               <span>{texts.totalToPayNow} ({payFullAmount ? '100%' : texts.deposit10})</span>
-              <span className="font-bold">{payFullAmount ? total : deposit}€</span>
+              <span className="font-bold font-mono text-base text-[#4A0E0E]">{fmtMoney(payFullAmount ? total : deposit)}€</span>
            </div>
            {!payFullAmount && (
              <div className="flex justify-between text-muted-foreground">
                 <span>{texts.balanceOnServiceDay}</span>
-                <span>{total - deposit}€</span>
+                <span className="font-mono">{fmtMoney(total - deposit)}€</span>
              </div>
            )}
         </div>
@@ -224,7 +236,7 @@ export function StepPayment({ onBack, onConfirm, isProcessing, deposit, total }:
             </span>
           ) : (
             <div className="flex flex-col items-center leading-tight py-1">
-              <span className="text-sm">{texts.confirm} ({payFullAmount ? total : deposit}€)</span>
+              <span className="text-sm">{texts.confirm} ({fmtMoney(payFullAmount ? total : deposit)}€)</span>
             </div>
           )}
         </Button>

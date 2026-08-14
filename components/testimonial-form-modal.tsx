@@ -116,12 +116,13 @@ export function TestimonialFormModal() {
     setIsSubmitting(true)
 
     const form = e.currentTarget
+    const formElements = form.elements as any
     const formData = new FormData()
-    formData.append("name", String(form.name?.value || "").trim())
-    formData.append("location", String(form.location?.value || "").trim())
-    formData.append("service", String(form.service?.value || "").trim())
+    formData.append("name", String(formElements.name?.value || "").trim())
+    formData.append("location", String(formElements.location?.value || "").trim())
+    formData.append("service", String(formElements.service?.value || "").trim())
     formData.append("rating", String(rating))
-    formData.append("comment", String(form.comment?.value || "").trim())
+    formData.append("comment", String(formElements.comment?.value || "").trim())
     
     selectedImages.forEach(file => {
       formData.append("images", file)

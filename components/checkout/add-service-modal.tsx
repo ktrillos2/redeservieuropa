@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Map, MapPin, Plane, Users, Calendar, Clock, Car, Info } from "lucide-react";
+import { Map, MapPin, Plane, Users, Calendar, Clock, Car, Info, RefreshCw } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { buildTransfersIndexes, getOriginLabel, getDestinationLabel, getAvailableDestinations, computeTransferPrice } from "@/sanity/lib/transfers";

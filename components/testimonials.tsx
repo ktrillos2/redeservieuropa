@@ -336,7 +336,7 @@ export function Testimonials() {
         
         setData(sectionRes)
         
-        let combined = []
+        let combined: any[] = []
         // Los testimonios de los usuarios (aprobados) van primero
         if (Array.isArray(userRes)) {
            combined = [...userRes]

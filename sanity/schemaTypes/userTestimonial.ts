@@ -34,6 +34,13 @@ export default defineType({
       title: 'Servicio Contratado (opcional)', 
       type: 'string' 
     }),
+    defineField({
+      name: 'images',
+      title: 'Fotos / Imágenes del Viaje',
+      type: 'array',
+      of: [{ type: 'image', options: { hotspot: true } }],
+      description: 'Fotos adjuntadas por el cliente sobre su experiencia.',
+    }),
     defineField({ 
       name: 'isApproved', 
       title: 'Aprobado (Visible en la web)', 

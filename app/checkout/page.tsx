@@ -557,6 +557,13 @@ export default function CheckoutPage() {
         if (!item.passengers || Number(item.passengers) <= 0) {
           newErrors[`item_${idx}_passengers`] = reqText;
           hasItemError = true;
+        } else if (isEvent && typeof item.availableSpots === 'number' && Number(item.passengers) > item.availableSpots) {
+          newErrors[`item_${idx}_passengers`] = locale === 'es' 
+            ? `Solo quedan ${item.availableSpots} cupos disponibles`
+            : locale === 'fr'
+            ? `Il ne reste que ${item.availableSpots} places disponibles`
+            : `Only ${item.availableSpots} spots available`;
+          hasItemError = true;
         }
         
         if (Number(item.ninos) > 0 && !item.ninosMenores9?.trim()) {

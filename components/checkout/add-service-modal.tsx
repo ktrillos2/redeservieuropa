@@ -227,6 +227,11 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
         serviceSubLabel: `Tour: ${tourDoc?.title || "Tour"}`,
       };
       if (serviceType === "evento") {
+        newItem.isEvent = true;
+        newItem.eventId = tourDoc?._id || tourDoc?.id;
+        newItem.capacity = tourDoc?.capacity;
+        newItem.availableSpots = tourDoc?.availableSpots;
+        newItem.isSoldOut = tourDoc?.isSoldOut;
         newItem.pricePerPerson = tourDoc?.pricePerPerson || tourDoc?.booking?.startingPriceEUR || 0;
       }
     }
@@ -252,69 +257,97 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
         </DialogHeader>
 
         {isLoading ? (
-          <div className="py-12 flex justify-center items-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#4A0E0E]" />
+          <div className="py-12 flex flex-col items-center justify-center space-y-3">
+            <RefreshCw className="w-8 h-8 text-[#4A0E0E] animate-spin" />
+            <p className="text-sm font-medium text-[#4A0E0E]">Cargando servicios disponibles...</p>
           </div>
         ) : (
-          <div className="py-2 space-y-4">
+          <div className="py-4 space-y-6">
             {step === "type" && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* Traslado */}
+                <button
                   onClick={() => handleSelectType("traslado")}
+                  className="flex flex-col items-center justify-center p-5 rounded-2xl border border-[#4A0E0E]/15 bg-white/60 hover:bg-[#4A0E0E]/5 hover:border-[#4A0E0E] hover:shadow-md transition-all group cursor-pointer space-y-3 text-center"
                 >
-                  <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
-                    <Car className="w-10 h-10 text-[#4A0E0E]" />
-                    <span className="font-bold text-[#4A0E0E]">Traslado</span>
-                  </CardContent>
-                </Card>
-                <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
+                  <div className="size-12 rounded-xl bg-[#4A0E0E]/10 flex items-center justify-center text-[#4A0E0E] group-hover:scale-110 transition-transform">
+                    <Plane className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-[#4A0E0E] block">Traslado</span>
+                    <span className="text-[11px] text-muted-foreground">Aeropuerto, estación o ciudad</span>
+                  </div>
+                </button>
+
+                {/* Tour */}
+                <button
                   onClick={() => handleSelectType("tour")}
+                  className="flex flex-col items-center justify-center p-5 rounded-2xl border border-[#4A0E0E]/15 bg-white/60 hover:bg-[#4A0E0E]/5 hover:border-[#4A0E0E] hover:shadow-md transition-all group cursor-pointer space-y-3 text-center"
                 >
-                  <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
-                    <Map className="w-10 h-10 text-[#4A0E0E]" />
-                    <span className="font-bold text-[#4A0E0E]">Tour</span>
-                  </CardContent>
-                </Card>
-                <Card 
-                  className="cursor-pointer hover:border-[#4A0E0E] transition-all hover:shadow-md border-[#4A0E0E]/20"
+                  <div className="size-12 rounded-xl bg-[#4A0E0E]/10 flex items-center justify-center text-[#4A0E0E] group-hover:scale-110 transition-transform">
+                    <MapPin className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-[#4A0E0E] block">Tour</span>
+                    <span className="text-[11px] text-muted-foreground">París, Brujas, Disney y más</span>
+                  </div>
+                </button>
+
+                {/* Evento */}
+                <button
                   onClick={() => handleSelectType("evento")}
+                  className="flex flex-col items-center justify-center p-5 rounded-2xl border border-[#4A0E0E]/15 bg-white/60 hover:bg-[#4A0E0E]/5 hover:border-[#4A0E0E] hover:shadow-md transition-all group cursor-pointer space-y-3 text-center"
                 >
-                  <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
-                    <Calendar className="w-10 h-10 text-[#4A0E0E]" />
+                  <div className="size-12 rounded-xl bg-[#4A0E0E]/10 flex items-center justify-center text-[#4A0E0E] group-hover:scale-110 transition-transform">
+                    <Clock className="w-6 h-6" />
+                  </div>
+                  <div>
                     <span className="font-bold text-[#4A0E0E]">Evento</span>
-                  </CardContent>
-                </Card>
+                    <span className="text-[11px] text-muted-foreground block">Fecha y hora fijas</span>
+                  </div>
+                </button>
               </div>
             )}
 
             {step === "details" && serviceType === "traslado" && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#4A0E0E]">Desde (Origen) *</label>
-                    <Select value={origen} onValueChange={(val) => { setOrigen(val); setDestino(""); }}>
-                      <SelectTrigger className="border-[#4A0E0E]/20">
-                        <SelectValue placeholder="Selecciona origen" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Origen */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Origen</label>
+                    <Select value={origen} onValueChange={(val) => {
+                      setOrigen(val);
+                      const avail = getAvailableDestinations(transfersIndexes, val);
+                      if (avail.length > 0 && !avail.includes(destino)) {
+                        setDestino(avail[0]);
+                      }
+                    }}>
+                      <SelectTrigger className="border-[#4A0E0E]/20 text-xs">
+                        <SelectValue placeholder="Seleccionar origen" />
                       </SelectTrigger>
                       <SelectContent>
-                        {transfersIndexes.originKeys.map(k => (
-                          <SelectItem key={k} value={k}>{getOriginLabel(transfersIndexes, k)}</SelectItem>
+                        {transfersIndexes.originKeys.map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {getOriginLabel(transfersIndexes, k) || k}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#4A0E0E]">Hasta (Destino) *</label>
+
+                  {/* Destino */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#4A0E0E]">Destino</label>
                     <Select value={destino} onValueChange={setDestino} disabled={!origen}>
-                      <SelectTrigger className="border-[#4A0E0E]/20">
-                        <SelectValue placeholder="Selecciona destino" />
+                      <SelectTrigger className="border-[#4A0E0E]/20 text-xs">
+                        <SelectValue placeholder="Seleccionar destino" />
                       </SelectTrigger>
                       <SelectContent>
-                        {origen && getAvailableDestinations(transfersIndexes, origen).map(d => (
-                           <SelectItem key={d} value={d}>{getDestinationLabel(transfersIndexes, origen, d)}</SelectItem>
-                         ))}
+                        {getAvailableDestinations(transfersIndexes, origen).map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {getDestinationLabel(transfersIndexes, origen, k) || k}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -334,7 +367,13 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
                         <Card 
                           key={tour._id} 
                           className={`cursor-pointer transition-all ${isSelected ? "border-[#4A0E0E] ring-2 ring-[#4A0E0E]/50 bg-[#4A0E0E]/5" : "border-[#4A0E0E]/10"}`}
-                          onClick={() => setSelectedTourSlug(slugVal)}
+                          onClick={() => {
+                            setSelectedTourSlug(slugVal);
+                            if (serviceType === "evento") {
+                              if (tour.date) setFecha(tour.date);
+                              if (tour.time) setHora(tour.time);
+                            }
+                          }}
                         >
                           <CardContent className="p-3 flex flex-col items-center justify-center text-center space-y-1">
                             <span className="font-bold text-xs text-[#4A0E0E]">{tour.title}</span>
@@ -350,18 +389,41 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
               <>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-[#4A0E0E]/10">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#4A0E0E]">Fecha</label>
+                    <div className="flex justify-between items-baseline">
+                      <label className="text-xs font-bold text-[#4A0E0E]">Fecha</label>
+                      {serviceType === "evento" && (
+                        <span className="text-[10px] text-amber-800 font-bold">🔒 Fija</span>
+                      )}
+                    </div>
                     <Input 
                       type="date" 
                       min={new Date().toISOString().split("T")[0]} 
                       value={fecha} 
-                      onChange={e => setFecha(e.target.value)} 
-                      className="border-[#4A0E0E]/20 text-xs" 
+                      disabled={serviceType === "evento"}
+                      onChange={e => {
+                        if (serviceType === "evento") return;
+                        setFecha(e.target.value);
+                      }} 
+                      className={`border-[#4A0E0E]/20 text-xs ${serviceType === "evento" ? "bg-gray-100/90 cursor-not-allowed opacity-90 font-medium" : ""}`} 
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#4A0E0E]">Hora</label>
-                    <Input type="time" value={hora} onChange={e => setHora(e.target.value)} className="border-[#4A0E0E]/20 text-xs" />
+                    <div className="flex justify-between items-baseline">
+                      <label className="text-xs font-bold text-[#4A0E0E]">Hora</label>
+                      {serviceType === "evento" && hora && (
+                        <span className="text-[10px] text-amber-800 font-bold">🔒 Fija</span>
+                      )}
+                    </div>
+                    <Input 
+                      type="time" 
+                      value={hora} 
+                      disabled={serviceType === "evento" && Boolean(hora)}
+                      onChange={e => {
+                        if (serviceType === "evento" && Boolean(hora)) return;
+                        setHora(e.target.value);
+                      }} 
+                      className={`border-[#4A0E0E]/20 text-xs ${serviceType === "evento" && Boolean(hora) ? "bg-gray-100/90 cursor-not-allowed opacity-90 font-medium" : ""}`} 
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-[#4A0E0E]">Pasajeros</label>

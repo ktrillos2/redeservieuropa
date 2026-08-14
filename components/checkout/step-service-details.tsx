@@ -98,6 +98,11 @@ export function StepServiceDetails({
       applyToAll: "Copiar esta info a todos",
       returnBadge: "Regreso",
       sameForEveryoneBadge: "= Misma info para todos",
+      event: "Evento",
+      eventFixedDate: "Fecha fija del evento (no editable)",
+      eventFixedTime: "Hora fija del evento",
+      eventAvailableSpots: "Cupos disponibles:",
+      eventSoldOut: "Evento agotado",
     },
     en: {
       title: "Service Details",
@@ -136,6 +141,11 @@ export function StepServiceDetails({
       applyToAll: "Copy this info to all",
       returnBadge: "Return",
       sameForEveryoneBadge: "= Same info for all",
+      event: "Event",
+      eventFixedDate: "Fixed event date (not editable)",
+      eventFixedTime: "Fixed event time",
+      eventAvailableSpots: "Available spots:",
+      eventSoldOut: "Event sold out",
     },
     fr: {
       title: "Détails du Service",
@@ -174,6 +184,11 @@ export function StepServiceDetails({
       applyToAll: "Copier cette info vers tous",
       returnBadge: "Retour",
       sameForEveryoneBadge: "= Même info pour tous",
+      event: "Événement",
+      eventFixedDate: "Date fixe de l'événement (non modifiable)",
+      eventFixedTime: "Heure fixe de l'événement",
+      eventAvailableSpots: "Places disponibles :",
+      eventSoldOut: "Événement complet",
     },
   }[locale] || {
     title: "Detalles del Servicio",
@@ -369,469 +384,549 @@ export function StepServiceDetails({
       )}
 
       {/* ─── Form card ─── */}
-      <>
-        <div
-          key={`item-${item.id || idx}`}
-          className="animate-in fade-in-0 duration-200"
-        >
-          <Card className="border-[#4A0E0E]/10 shadow-md">
-            {/* Card header */}
-            <div className="bg-[#4A0E0E]/5 px-4 py-3 border-b border-[#4A0E0E]/10 flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#4A0E0E] uppercase tracking-wider">
-                  {item.tipo === "tour" ? texts.tour : texts.transfer}
-                  {items.length > 1 ? ` (${idx + 1}/${items.length})` : ""}
-                </span>
-                {item.isReturn && (
-                  <Badge className="bg-[#4A0E0E]/10 text-[#4A0E0E] border-0 text-[10px] font-semibold">
-                    <ArrowLeftRight className="w-2.5 h-2.5 mr-1" />
-                    {texts.returnBadge}
-                  </Badge>
-                )}
-                {useSameInfo && items.length > 1 && (
-                  <Badge className="bg-blue-100 text-blue-700 border-0 text-[10px] font-semibold">
-                    {texts.sameForEveryoneBadge}
-                  </Badge>
-                )}
-              </div>
-              <span className="text-xs text-[#4A0E0E]/60 font-mono">{item.date} {item.time}</span>
-            </div>
+      {(() => {
+        const isEventItem = Boolean(item.isEvent || item.tipo === "evento" || item.eventId);
+        const maxPaxAllowed = isEventItem && typeof item.availableSpots === 'number' && item.availableSpots > 0 
+          ? Math.min(8, item.availableSpots) 
+          : 8;
+        const isSoldOut = isEventItem && (item.isSoldOut || (typeof item.availableSpots === 'number' && item.availableSpots <= 0));
 
-            <CardContent className="p-6 space-y-6">
-
-              {/* Addresses */}
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline gap-2">
-                    <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
-                      <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
-                      {texts.pickup} *
-                    </Label>
-                    {(item.originLabel || item.origen) && (
-                      <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.originLabel || item.origen}>
-                        {texts.quotedRoute} {item.originLabel || item.origen}
-                      </span>
-                    )}
-                  </div>
-                  <Input
-                    placeholder={texts.pickupPlaceholder || texts.pickup}
-                    value={item.pickupAddress !== undefined && item.pickupAddress !== "" ? item.pickupAddress : (item.originLabel || item.origen || item.originKey || (item.transferDoc?.from) || "")}
-                    onChange={(e) => handleUpdate({ pickupAddress: e.target.value })}
-                    className={errors[`item_${idx}_pickup`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  <p className="text-[10px] text-muted-foreground">{texts.pickupHint}</p>
-                  {errors[`item_${idx}_pickup`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_pickup`]}</p>
+        return (
+          <div
+            key={item.id || idx}
+            className="animate-in fade-in-0 duration-200"
+          >
+            <Card className="border-[#4A0E0E]/10 shadow-md">
+              {/* Card header */}
+              <div className="bg-[#4A0E0E]/5 px-4 py-3 border-b border-[#4A0E0E]/10 flex justify-between items-center flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-bold text-[#4A0E0E] uppercase tracking-wider">
+                    {isEventItem ? texts.event : item.tipo === "tour" ? texts.tour : texts.transfer}
+                    {items.length > 1 ? ` (${idx + 1}/${items.length})` : ""}
+                  </span>
+                  {isEventItem && (
+                    <Badge className="bg-accent text-white border-0 text-[10px] font-semibold">
+                      {texts.event}
+                    </Badge>
+                  )}
+                  {isEventItem && typeof item.availableSpots === 'number' && (
+                    <Badge className={cn(
+                      "border-0 text-[10px] font-semibold",
+                      item.availableSpots <= 3 ? "bg-amber-600 text-white" : "bg-emerald-700 text-white"
+                    )}>
+                      {texts.eventAvailableSpots} {item.availableSpots}
+                    </Badge>
+                  )}
+                  {item.isReturn && (
+                    <Badge className="bg-[#4A0E0E]/10 text-[#4A0E0E] border-0 text-[10px] font-semibold">
+                      <ArrowLeftRight className="w-2.5 h-2.5 mr-1" />
+                      {texts.returnBadge}
+                    </Badge>
+                  )}
+                  {useSameInfo && items.length > 1 && (
+                    <Badge className="bg-blue-100 text-blue-700 border-0 text-[10px] font-semibold">
+                      {texts.sameForEveryoneBadge}
+                    </Badge>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline gap-2">
-                    <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
-                      <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
-                      {texts.dropoff} *
-                    </Label>
-                    {(item.destinationLabel || item.destino) && (
-                      <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.destinationLabel || item.destino}>
-                        {texts.quotedRoute} {item.destinationLabel || item.destino}
-                      </span>
-                    )}
-                  </div>
-                  <Input
-                    placeholder={texts.dropoffPlaceholder || texts.dropoff}
-                    value={item.dropoffAddress !== undefined && item.dropoffAddress !== "" ? item.dropoffAddress : (item.destinationLabel || item.destino || item.destinationKey || (item.transferDoc?.to) || "")}
-                    onChange={(e) => handleUpdate({ dropoffAddress: e.target.value })}
-                    className={errors[`item_${idx}_dropoff`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  <p className="text-[10px] text-muted-foreground">{texts.dropoffHint}</p>
-                  {errors[`item_${idx}_dropoff`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_dropoff`]}</p>
-                  )}
-                </div>
+                <span className="text-xs text-[#4A0E0E]/60 font-mono">{item.date} {item.time}</span>
               </div>
 
-              {/* Flight + Passengers */}
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <Label className="flex items-center gap-2 font-semibold">
-                    <Plane className="w-4 h-4 text-[#4A0E0E]" />
-                    {texts.flight} *
-                  </Label>
-                  <Input
-                    placeholder="Ej: AF1234"
-                    value={item.flightNumber || ""}
-                    onChange={(e) => handleUpdate({ flightNumber: e.target.value })}
-                    className={errors[`item_${idx}_flight`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  <p className="text-[10px] text-muted-foreground uppercase">{texts.flightHint}</p>
-                  {errors[`item_${idx}_flight`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_flight`]}</p>
-                  )}
-                </div>
+              <CardContent className="p-6 space-y-6">
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Passengers */}
+                {/* Addresses */}
+                <div className="grid md:grid-cols-2 gap-5">
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.passengers} *</Label>
-                    
+                    <div className="flex justify-between items-baseline gap-2">
+                      <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
+                        <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                        {texts.pickup} *
+                      </Label>
+                      {(item.originLabel || item.origen) && (
+                        <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.originLabel || item.origen}>
+                          {texts.quotedRoute} {item.originLabel || item.origen}
+                        </span>
+                      )}
+                    </div>
+                    <Input
+                      placeholder={texts.pickupPlaceholder || texts.pickup}
+                      value={item.pickupAddress !== undefined && item.pickupAddress !== "" ? item.pickupAddress : (item.originLabel || item.origen || item.originKey || (item.transferDoc?.from) || "")}
+                      onChange={(e) => handleUpdate({ pickupAddress: e.target.value })}
+                      className={errors[`item_${idx}_pickup`]
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
+                    />
+                    <p className="text-[10px] text-muted-foreground">{texts.pickupHint}</p>
+                    {errors[`item_${idx}_pickup`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_pickup`]}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-baseline gap-2">
+                      <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
+                        <MapPin className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                        {texts.dropoff} *
+                      </Label>
+                      {(item.destinationLabel || item.destino) && (
+                        <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[170px]" title={item.destinationLabel || item.destino}>
+                          {texts.quotedRoute} {item.destinationLabel || item.destino}
+                        </span>
+                      )}
+                    </div>
+                    <Input
+                      placeholder={texts.dropoffPlaceholder || texts.dropoff}
+                      value={item.dropoffAddress !== undefined && item.dropoffAddress !== "" ? item.dropoffAddress : (item.destinationLabel || item.destino || item.destinationKey || (item.transferDoc?.to) || "")}
+                      onChange={(e) => handleUpdate({ dropoffAddress: e.target.value })}
+                      className={errors[`item_${idx}_dropoff`]
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
+                    />
+                    <p className="text-[10px] text-muted-foreground">{texts.dropoffHint}</p>
+                    {errors[`item_${idx}_dropoff`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_dropoff`]}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Flight + Passengers */}
+                <div className="grid md:grid-cols-2 gap-5">
+                  {/* Flight Number */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <Label className="flex items-center gap-1.5 font-bold text-xs text-[#4A0E0E] uppercase">
+                        <Plane className="w-3.5 h-3.5 text-[#4A0E0E]" />
+                        {texts.flight}
+                      </Label>
+                      <span className="text-[10px] text-muted-foreground">{texts.flightHint}</span>
+                    </div>
+                    <Input
+                      placeholder="AF1234 / N/A"
+                      value={item.flightNumber || ""}
+                      onChange={(e) => handleUpdate({ flightNumber: e.target.value })}
+                      className={errors[`item_${idx}_flight`]
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
+                    />
+                    {errors[`item_${idx}_flight`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_flight`]}</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Passengers */}
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-baseline">
+                        <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.passengers} *</Label>
+                        {isEventItem && typeof item.availableSpots === 'number' && (
+                          <span className="text-[10px] text-amber-800 font-bold">
+                            Máx: {maxPaxAllowed}
+                          </span>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Disminuir pasajeros"
+                          onClick={() => {
+                            const current = Number(item.passengers || item.pasajeros || 1);
+                            const next = Math.max(1, current - 1);
+                            let autoVeh = item.vehiculo || "coche";
+                            if (next > 6) autoVeh = "van";
+                            else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
+                            
+                            const updatePayload: any = {
+                              passengers: next,
+                              pasajeros: next,
+                              vehiculo: autoVeh,
+                              vehicle: autoVeh,
+                              vehicleType: autoVeh,
+                            };
+
+                            if (isEventItem && (item.pricePerPerson || item.precio)) {
+                              const ppp = Number(item.pricePerPerson || item.precio || 0);
+                              updatePayload.totalPrice = ppp * next;
+                            }
+
+                            handleUpdate(updatePayload);
+                          }}
+                          disabled={Number(item.passengers || item.pasajeros || 1) <= 1}
+                          className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                        >
+                          -
+                        </button>
+
+                        <Input
+                          type="number"
+                          min="1"
+                          max={maxPaxAllowed}
+                          value={item.passengers === undefined || item.passengers === "" ? "" : item.passengers}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === "") {
+                              handleUpdate({ passengers: "", pasajeros: "" });
+                              return;
+                            }
+                            const num = Math.min(maxPaxAllowed, Math.max(1, parseInt(v, 10) || 1));
+                            let autoVeh = item.vehiculo || item.vehicle || item.vehicleType || "coche";
+                            if (num > 6) autoVeh = "van";
+                            else if (num > 4 && autoVeh === "coche") autoVeh = "minivan";
+                            
+                            const updatePayload: any = {
+                              passengers: num,
+                              pasajeros: num,
+                              vehiculo: autoVeh,
+                              vehicle: autoVeh,
+                              vehicleType: autoVeh,
+                            };
+
+                            if (isEventItem && (item.pricePerPerson || item.precio)) {
+                              const ppp = Number(item.pricePerPerson || item.precio || 0);
+                              updatePayload.totalPrice = ppp * num;
+                            }
+
+                            handleUpdate(updatePayload);
+                          }}
+                          onBlur={(e) => {
+                            if (e.target.value === "" || Number(e.target.value) < 1) {
+                              const updatePayload: any = { passengers: 1, pasajeros: 1 };
+                              if (isEventItem && (item.pricePerPerson || item.precio)) {
+                                updatePayload.totalPrice = Number(item.pricePerPerson || item.precio || 0);
+                              }
+                              handleUpdate(updatePayload);
+                            }
+                          }}
+                          className={cn(
+                            "h-10 text-center font-bold text-sm",
+                            errors[`item_${idx}_passengers`]
+                              ? "border-destructive focus-visible:ring-destructive"
+                              : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                          )}
+                        />
+
+                        <button
+                          type="button"
+                          aria-label="Aumentar pasajeros"
+                          onClick={() => {
+                            const current = Number(item.passengers || item.pasajeros || 1);
+                            const next = Math.min(maxPaxAllowed, current + 1);
+                            let autoVeh = item.vehiculo || "coche";
+                            if (next > 6) autoVeh = "van";
+                            else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
+                            
+                            const updatePayload: any = {
+                              passengers: next,
+                              pasajeros: next,
+                              vehiculo: autoVeh,
+                              vehicle: autoVeh,
+                              vehicleType: autoVeh,
+                            };
+
+                            if (isEventItem && (item.pricePerPerson || item.precio)) {
+                              const ppp = Number(item.pricePerPerson || item.precio || 0);
+                              updatePayload.totalPrice = ppp * next;
+                            }
+
+                            handleUpdate(updatePayload);
+                          }}
+                          disabled={Number(item.passengers || item.pasajeros || 1) >= maxPaxAllowed}
+                          className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Mensaje fijo de WhatsApp si no es evento */}
+                      {!isEventItem && (
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <span>{locale === 'es' ? '¿Más de 8 pasajeros?' : locale === 'fr' ? 'Plus de 8 passagers ?' : 'More than 8 passengers?'}</span>
+                          <a
+                            href={`https://wa.me/33778706325?text=${encodeURIComponent(locale === 'es' ? 'Hola, me gustaría cotizar un servicio para más de 8 pasajeros.' : locale === 'fr' ? 'Bonjour, je souhaite réserver pour plus de 8 passagers.' : 'Hello, I would like to request a quote for more than 8 passengers.')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
+                          >
+                            {locale === 'es' ? 'Contactar al WhatsApp' : locale === 'fr' ? 'Contacter sur WhatsApp' : 'Contact on WhatsApp'}
+                          </a>
+                        </div>
+                      )}
+                      {errors[`item_${idx}_passengers`] && (
+                        <p className="text-xs text-destructive font-medium">{errors[`item_${idx}_passengers`]}</p>
+                      )}
+                    </div>
+
+                    {/* Children */}
+                    <div className="space-y-2">
+                      <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.children}</Label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Disminuir niños"
+                          onClick={() => {
+                            const current = Number(item.ninos || 0);
+                            const next = Math.max(0, current - 1);
+                            handleUpdate({ ninos: next });
+                          }}
+                          disabled={Number(item.ninos || 0) <= 0}
+                          className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                        >
+                          -
+                        </button>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="8"
+                          value={item.ninos === undefined || item.ninos === 0 ? (item.ninos === "" ? "" : 0) : item.ninos}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            handleUpdate({ ninos: v === "" ? "" : Math.max(0, parseInt(v) || 0) });
+                          }}
+                          onBlur={(e) => {
+                            if (e.target.value === "") {
+                              handleUpdate({ ninos: 0 });
+                            }
+                          }}
+                          className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Aumentar niños"
+                          onClick={() => {
+                            const current = Number(item.ninos || 0);
+                            const next = Math.min(8, current + 1);
+                            handleUpdate({ ninos: next });
+                          }}
+                          disabled={Number(item.ninos || 0) >= 8}
+                          className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Children ages */}
+                {Number(item.ninos) > 0 && (
+                  <div className="space-y-2 bg-[#4A0E0E]/5 p-3 rounded-lg border border-[#4A0E0E]/10">
+                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">
+                      {texts.childrenAges} *
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder={texts.childrenAgesPlaceholder}
+                      value={item.ninosMenores9 || ""}
+                      onChange={(e) => handleUpdate({ ninosMenores9: e.target.value })}
+                      className={errors[`item_${idx}_ninosMenores9`]
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
+                    />
+                    {errors[`item_${idx}_ninosMenores9`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_ninosMenores9`]}</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Date + Time */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.date} *</Label>
+                      {isEventItem ? (
+                        <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          🔒 {texts.eventFixedDate}
+                        </span>
+                      ) : isReturnItem && minDate > todayStr ? (
+                        <span className="text-[10px] text-muted-foreground font-medium">
+                          {locale === 'es' ? `(Mín. ida: ${minDate})` : locale === 'fr' ? `(Min. aller : ${minDate})` : `(Min. outbound: ${minDate})`}
+                        </span>
+                      ) : null}
+                    </div>
+                    <Input
+                      type="date"
+                      min={minDate}
+                      value={item.date || ""}
+                      disabled={isEventItem}
+                      onChange={(e) => {
+                        if (isEventItem) return;
+                        const val = e.target.value;
+                        if (val && val < minDate) {
+                          handleUpdate({ date: minDate, fecha: minDate });
+                        } else {
+                          handleUpdate({ date: val, fecha: val });
+                        }
+                      }}
+                      className={cn(
+                        errors[`item_${idx}_date`]
+                          ? "border-destructive focus-visible:ring-destructive"
+                          : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]",
+                        isEventItem && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
+                      )}
+                    />
+                    {errors[`item_${idx}_date`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_date`]}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.time} *</Label>
+                      {isEventItem && item.time ? (
+                        <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                          🔒 {texts.eventFixedTime}
+                        </span>
+                      ) : item.time && isNightTime(item.time) ? (
+                        <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                          🌙 +5€ Nocturno
+                        </span>
+                      ) : null}
+                    </div>
+                    <Input
+                      type="time"
+                      value={item.time || ""}
+                      disabled={isEventItem && Boolean(item.time)}
+                      onChange={(e) => {
+                        if (isEventItem && Boolean(item.time)) return;
+                        handleUpdate({ time: e.target.value, hora: e.target.value });
+                      }}
+                      className={cn(
+                        errors[`item_${idx}_time`]
+                          ? "border-destructive focus-visible:ring-destructive"
+                          : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]",
+                        isEventItem && Boolean(item.time) && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
+                      )}
+                    />
+                    {errors[`item_${idx}_time`] && (
+                      <p className="text-xs text-destructive">{errors[`item_${idx}_time`]}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Luggage */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
+                        <Luggage className="w-3.5 h-3.5" />
+                        {texts.luggage23}
+                      </Label>
+                      {isReturnItem && minLuggage23 > 0 && (
+                        <span className="text-[10px] text-muted-foreground font-medium">
+                          {locale === 'es' ? `(Mín. ${minLuggage23} de ida)` : locale === 'fr' ? `(Min. ${minLuggage23} aller)` : `(Min. ${minLuggage23} outbound)`}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        aria-label="Disminuir pasajeros"
+                        aria-label="Disminuir maletas 23kg"
                         onClick={() => {
-                          const current = Number(item.passengers || item.pasajeros || 1);
-                          const next = Math.max(1, current - 1);
-                          let autoVeh = item.vehiculo || "coche";
-                          if (next > 6) autoVeh = "van";
-                          else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
-                          handleUpdate({
-                            passengers: next,
-                            pasajeros: next,
-                            vehiculo: autoVeh,
-                            vehicle: autoVeh,
-                            vehicleType: autoVeh,
-                          });
+                          const current = Number(item.luggage23kg || 0);
+                          const next = Math.max(minLuggage23, current - 1);
+                          handleUpdate({ luggage23kg: next });
                         }}
-                        disabled={Number(item.passengers || item.pasajeros || 1) <= 1}
+                        disabled={Number(item.luggage23kg || 0) <= minLuggage23}
                         className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
                       >
                         -
                       </button>
-
                       <Input
                         type="number"
-                        min="1"
-                        max="8"
-                        value={item.passengers === undefined || item.passengers === "" ? "" : item.passengers}
+                        min={minLuggage23}
+                        max="20"
+                        value={item.luggage23kg === undefined || item.luggage23kg === 0 ? (item.luggage23kg === "" ? "" : 0) : item.luggage23kg}
                         onChange={(e) => {
                           const v = e.target.value;
                           if (v === "") {
-                            handleUpdate({ passengers: "", pasajeros: "" });
-                            return;
-                          }
-                          const num = Math.min(8, Math.max(1, parseInt(v, 10) || 1));
-                          let autoVeh = item.vehiculo || item.vehicle || item.vehicleType || "coche";
-                          if (num > 6) autoVeh = "van";
-                          else if (num > 4 && autoVeh === "coche") autoVeh = "minivan";
-                          handleUpdate({
-                            passengers: num,
-                            pasajeros: num,
-                            vehiculo: autoVeh,
-                            vehicle: autoVeh,
-                            vehicleType: autoVeh,
-                          });
-                        }}
-                        onBlur={(e) => {
-                          if (e.target.value === "" || Number(e.target.value) < 1) {
-                            handleUpdate({ passengers: 1, pasajeros: 1 });
+                            handleUpdate({ luggage23kg: "" });
+                          } else {
+                            const num = Math.max(minLuggage23, parseInt(v) || 0);
+                            handleUpdate({ luggage23kg: num });
                           }
                         }}
-                        className={cn(
-                          "h-10 text-center font-bold text-sm",
-                          errors[`item_${idx}_passengers`]
-                            ? "border-destructive focus-visible:ring-destructive"
-                            : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                        )}
-                      />
-
-                      <button
-                        type="button"
-                        aria-label="Aumentar pasajeros"
-                        onClick={() => {
-                          const current = Number(item.passengers || item.pasajeros || 1);
-                          const next = Math.min(8, current + 1);
-                          let autoVeh = item.vehiculo || "coche";
-                          if (next > 6) autoVeh = "van";
-                          else if (next > 4 && autoVeh === "coche") autoVeh = "minivan";
-                          handleUpdate({
-                            passengers: next,
-                            pasajeros: next,
-                            vehiculo: autoVeh,
-                            vehicle: autoVeh,
-                            vehicleType: autoVeh,
-                          });
-                        }}
-                        disabled={Number(item.passengers || item.pasajeros || 1) >= 8}
-                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    {/* Mensaje fijo de WhatsApp */}
-                    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span>{locale === 'es' ? '¿Más de 8 pasajeros?' : locale === 'fr' ? 'Plus de 8 passagers ?' : 'More than 8 passengers?'}</span>
-                      <a
-                        href={`https://wa.me/33778706325?text=${encodeURIComponent(locale === 'es' ? 'Hola, me gustaría cotizar un servicio para más de 8 pasajeros.' : locale === 'fr' ? 'Bonjour, je souhaite réserver pour plus de 8 passagers.' : 'Hello, I would like to request a quote for more than 8 passengers.')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-green-600 hover:underline"
-                      >
-                        {locale === 'es' ? 'Contactar al WhatsApp' : locale === 'fr' ? 'Contacter sur WhatsApp' : 'Contact on WhatsApp'}
-                      </a>
-                    </div>
-                    {errors[`item_${idx}_passengers`] && (
-                      <p className="text-xs text-destructive font-medium">{errors[`item_${idx}_passengers`]}</p>
-                    )}
-                  </div>
-
-                  {/* Children */}
-                  <div className="space-y-2">
-                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.children}</Label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label="Disminuir niños"
-                        onClick={() => {
-                          const current = Number(item.ninos || 0);
-                          const next = Math.max(0, current - 1);
-                          handleUpdate({ ninos: next });
-                        }}
-                        disabled={Number(item.ninos || 0) <= 0}
-                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                      >
-                        -
-                      </button>
-                      <Input
-                        type="number"
-                        min="0"
-                        max="8"
-                        value={item.ninos === undefined || item.ninos === 0 ? (item.ninos === "" ? "" : 0) : item.ninos}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          handleUpdate({ ninos: v === "" ? "" : Math.max(0, parseInt(v) || 0) });
-                        }}
                         onBlur={(e) => {
-                          if (e.target.value === "") {
-                            handleUpdate({ ninos: 0 });
+                          if (e.target.value === "" || Number(e.target.value) < minLuggage23) {
+                            handleUpdate({ luggage23kg: minLuggage23 });
                           }
                         }}
                         className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
                       />
                       <button
                         type="button"
-                        aria-label="Aumentar niños"
+                        aria-label="Aumentar maletas 23kg"
                         onClick={() => {
-                          const current = Number(item.ninos || 0);
-                          const next = Math.min(8, current + 1);
-                          handleUpdate({ ninos: next });
+                          const current = Number(item.luggage23kg || minLuggage23);
+                          const next = current + 1;
+                          handleUpdate({ luggage23kg: next });
                         }}
-                        disabled={Number(item.ninos || 0) >= 8}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
+                        <Luggage className="w-3.5 h-3.5" />
+                        {texts.luggage10}
+                      </Label>
+                      {isReturnItem && minLuggage10 > 0 && (
+                        <span className="text-[10px] text-muted-foreground font-medium">
+                          {locale === 'es' ? `(Mín. ${minLuggage10} de ida)` : locale === 'fr' ? `(Min. ${minLuggage10} aller)` : `(Min. ${minLuggage10} outbound)`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Disminuir maletas 10kg"
+                        onClick={() => {
+                          const current = Number(item.luggage10kg || 0);
+                          const next = Math.max(minLuggage10, current - 1);
+                          handleUpdate({ luggage10kg: next });
+                        }}
+                        disabled={Number(item.luggage10kg || 0) <= minLuggage10}
                         className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
+                      >
+                        -
+                      </button>
+                      <Input
+                        type="number"
+                        min={minLuggage10}
+                        max="20"
+                        value={item.luggage10kg === undefined || item.luggage10kg === 0 ? (item.luggage10kg === "" ? "" : 0) : item.luggage10kg}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v === "") {
+                            handleUpdate({ luggage10kg: "" });
+                          } else {
+                            const num = Math.max(minLuggage10, parseInt(v) || 0);
+                            handleUpdate({ luggage10kg: num });
+                          }
+                        }}
+                        onBlur={(e) => {
+                          if (e.target.value === "" || Number(e.target.value) < minLuggage10) {
+                            handleUpdate({ luggage10kg: minLuggage10 });
+                          }
+                        }}
+                        className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Aumentar maletas 10kg"
+                        onClick={() => {
+                          const current = Number(item.luggage10kg || minLuggage10);
+                          const next = current + 1;
+                          handleUpdate({ luggage10kg: next });
+                        }}
+                        className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
                       >
                         +
                       </button>
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Children ages */}
-              {Number(item.ninos) > 0 && (
-                <div className="space-y-2 bg-[#4A0E0E]/5 p-3 rounded-lg border border-[#4A0E0E]/10">
-                  <Label className="text-xs font-bold text-[#4A0E0E] uppercase">
-                    {texts.childrenAges} *
-                  </Label>
-                  <Input
-                    type="text"
-                    placeholder={texts.childrenAgesPlaceholder}
-                    value={item.ninosMenores9 || ""}
-                    onChange={(e) => handleUpdate({ ninosMenores9: e.target.value })}
-                    className={errors[`item_${idx}_ninosMenores9`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  {errors[`item_${idx}_ninosMenores9`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_ninosMenores9`]}</p>
-                  )}
-                </div>
-              )}
-
-              {/* Date + Time */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline">
-                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.date} *</Label>
-                    {isReturnItem && minDate > todayStr && (
-                      <span className="text-[10px] text-muted-foreground font-medium">
-                        {locale === 'es' ? `(Mín. ida: ${minDate})` : locale === 'fr' ? `(Min. aller : ${minDate})` : `(Min. outbound: ${minDate})`}
-                      </span>
-                    )}
-                  </div>
-                  <Input
-                    type="date"
-                    min={minDate}
-                    value={item.date || ""}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val && val < minDate) {
-                        handleUpdate({ date: minDate, fecha: minDate });
-                      } else {
-                        handleUpdate({ date: val, fecha: val });
-                      }
-                    }}
-                    className={errors[`item_${idx}_date`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  {errors[`item_${idx}_date`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_date`]}</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.time} *</Label>
-                    {item.time && isNightTime(item.time) && (
-                      <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                        🌙 +5€ Nocturno
-                      </span>
-                    )}
-                  </div>
-                  <Input
-                    type="time"
-                    value={item.time || ""}
-                    onChange={(e) => handleUpdate({ time: e.target.value, hora: e.target.value })}
-                    className={errors[`item_${idx}_time`]
-                      ? "border-destructive focus-visible:ring-destructive"
-                      : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"}
-                  />
-                  {errors[`item_${idx}_time`] && (
-                    <p className="text-xs text-destructive">{errors[`item_${idx}_time`]}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Luggage */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline">
-                    <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
-                      <Luggage className="w-3.5 h-3.5" />
-                      {texts.luggage23}
-                    </Label>
-                    {isReturnItem && minLuggage23 > 0 && (
-                      <span className="text-[10px] text-muted-foreground font-medium">
-                        {locale === 'es' ? `(Mín. ${minLuggage23} de ida)` : locale === 'fr' ? `(Min. ${minLuggage23} aller)` : `(Min. ${minLuggage23} outbound)`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-label="Disminuir maletas 23kg"
-                      onClick={() => {
-                        const current = Number(item.luggage23kg || 0);
-                        const next = Math.max(minLuggage23, current - 1);
-                        handleUpdate({ luggage23kg: next });
-                      }}
-                      disabled={Number(item.luggage23kg || 0) <= minLuggage23}
-                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                    >
-                      -
-                    </button>
-                    <Input
-                      type="number"
-                      min={minLuggage23}
-                      max="20"
-                      value={item.luggage23kg === undefined || item.luggage23kg === 0 ? (item.luggage23kg === "" ? "" : 0) : item.luggage23kg}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (v === "") {
-                          handleUpdate({ luggage23kg: "" });
-                        } else {
-                          const num = Math.max(minLuggage23, parseInt(v) || 0);
-                          handleUpdate({ luggage23kg: num });
-                        }
-                      }}
-                      onBlur={(e) => {
-                        if (e.target.value === "" || Number(e.target.value) < minLuggage23) {
-                          handleUpdate({ luggage23kg: minLuggage23 });
-                        }
-                      }}
-                      className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Aumentar maletas 23kg"
-                      onClick={() => {
-                        const current = Number(item.luggage23kg || minLuggage23);
-                        const next = current + 1;
-                        handleUpdate({ luggage23kg: next });
-                      }}
-                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline">
-                    <Label className="flex items-center gap-1.5 text-xs font-bold text-[#4A0E0E] uppercase">
-                      <Luggage className="w-3.5 h-3.5" />
-                      {texts.luggage10}
-                    </Label>
-                    {isReturnItem && minLuggage10 > 0 && (
-                      <span className="text-[10px] text-muted-foreground font-medium">
-                        {locale === 'es' ? `(Mín. ${minLuggage10} de ida)` : locale === 'fr' ? `(Min. ${minLuggage10} aller)` : `(Min. ${minLuggage10} outbound)`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-label="Disminuir maletas 10kg"
-                      onClick={() => {
-                        const current = Number(item.luggage10kg || 0);
-                        const next = Math.max(minLuggage10, current - 1);
-                        handleUpdate({ luggage10kg: next });
-                      }}
-                      disabled={Number(item.luggage10kg || 0) <= minLuggage10}
-                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 disabled:opacity-40 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                    >
-                      -
-                    </button>
-                    <Input
-                      type="number"
-                      min={minLuggage10}
-                      max="20"
-                      value={item.luggage10kg === undefined || item.luggage10kg === 0 ? (item.luggage10kg === "" ? "" : 0) : item.luggage10kg}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (v === "") {
-                          handleUpdate({ luggage10kg: "" });
-                        } else {
-                          const num = Math.max(minLuggage10, parseInt(v) || 0);
-                          handleUpdate({ luggage10kg: num });
-                        }
-                      }}
-                      onBlur={(e) => {
-                        if (e.target.value === "" || Number(e.target.value) < minLuggage10) {
-                          handleUpdate({ luggage10kg: minLuggage10 });
-                        }
-                      }}
-                      className="h-10 text-center font-bold text-sm border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Aumentar maletas 10kg"
-                      onClick={() => {
-                        const current = Number(item.luggage10kg || minLuggage10);
-                        const next = current + 1;
-                        handleUpdate({ luggage10kg: next });
-                      }}
-                      className="size-10 rounded-lg border border-[#4A0E0E]/20 bg-white font-bold text-lg text-[#4A0E0E] flex items-center justify-center hover:bg-[#4A0E0E]/5 select-none cursor-pointer transition-colors shadow-sm shrink-0"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              </div>
 
               {/* Special requests */}
               <div className="space-y-2">
@@ -886,7 +981,8 @@ export function StepServiceDetails({
             </CardContent>
           </Card>
         </div>
-      </>
+        );
+      })()}
 
       {/* Navigation buttons */}
       <div className="flex gap-4">

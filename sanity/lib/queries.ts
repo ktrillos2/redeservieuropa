@@ -33,6 +33,9 @@ export const EVENTS_FOR_HERO_QUERY = `
   pricePerPerson,
   date,
   time,
+  capacity,
+  availableSpots,
+  isSoldOut,
   meetingPoint,
   shortInfo,
   description,
@@ -209,6 +212,7 @@ export const TESTIMONIALS_SECTION_QUERY = `
     comment,
     service,
     avatar,
+    images,
     translations
   },
   translations
@@ -223,6 +227,8 @@ export const USER_TESTIMONIALS_QUERY = `
   rating,
   comment,
   service,
+  avatar,
+  images,
   _createdAt
 }
 `

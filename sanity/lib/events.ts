@@ -11,6 +11,9 @@ export type EventItem = {
   pricePerPerson?: number
   date?: string
   time?: string
+  capacity?: number
+  availableSpots?: number
+  isSoldOut?: boolean
   meetingPoint?: string
   shortInfo?: string
   description?: string

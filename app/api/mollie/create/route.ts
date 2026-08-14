@@ -209,6 +209,9 @@ export async function POST(req: Request) {
             : undefined,
           isNightTime: Boolean(src.isNightTime),
           isReturn: Boolean(src.isReturn), // 👈 Marcar traslados de regreso
+          isEvent: Boolean(src.isEvent || serviceType === 'evento'),
+          eventId: src.eventId || src.tourId || (serviceType === 'evento' ? src.selectedTourSlug : undefined),
+          stockDeducted: false,
           totalPrice: Number(src.totalPrice || 0),
           notes: src.specialRequests || src.notes || undefined,
           payFullNow: isPayingFullNow,

@@ -16,8 +16,31 @@ export default defineType({
     defineField({ name: 'title', title: 'Título', type: 'string', validation: (rule) => rule.required() }),
     defineField({ name: 'image', title: 'Imagen', type: 'image', options: { hotspot: true } }),
     defineField({ name: 'pricePerPerson', title: 'Precio por persona (€)', type: 'number', validation: (rule) => rule.min(0) }),
-    defineField({ name: 'date', title: 'Fecha', type: 'date' }),
-    defineField({ name: 'time', title: 'Hora', type: 'string' }),
+    defineField({ name: 'date', title: 'Fecha Fija del Evento', type: 'date', description: 'Fecha inmutable del evento (los clientes no la pueden cambiar).' }),
+    defineField({ name: 'time', title: 'Hora', type: 'string', description: 'Hora de inicio o encuentro del evento.' }),
+    defineField({
+      name: 'capacity',
+      title: 'Cupos Totales (Capacidad Máxima)',
+      type: 'number',
+      initialValue: 12,
+      validation: (rule) => rule.min(1),
+      description: 'Número total de plazas/cupos disponibles para este evento.'
+    }),
+    defineField({
+      name: 'availableSpots',
+      title: 'Cupos Disponibles Actualmente',
+      type: 'number',
+      initialValue: 12,
+      validation: (rule) => rule.min(0),
+      description: 'Plazas que quedan libres. Cada compra restará automáticamente los cupos adquiridos.'
+    }),
+    defineField({
+      name: 'isSoldOut',
+      title: 'Agotado (Sold Out)',
+      type: 'boolean',
+      initialValue: false,
+      description: 'Se activa automáticamente si availableSpots llega a 0, o puedes activarlo manualmente para pausar ventas.'
+    }),
     defineField({ name: 'meetingPoint', title: 'Punto de encuentro', type: 'string' }),
     defineField({ name: 'shortInfo', title: 'Información breve', type: 'text', rows: 3, description: 'Texto breve que se muestra en el resumen de pago.' }),
     defineField({ name: 'description', title: 'Descripción', type: 'text', rows: 6, description: 'Descripción completa del evento.' }),

@@ -9,6 +9,7 @@ import { sendMail } from '@/lib/mailer'
 import { renderClientThanksEmailMulti, renderAdminNewServicesEmailMulti } from '@/lib/email-templates'
 import { buildOrderEventPayload, createCalendarEvent, getCalendarEventById } from '@/lib/google-calendar'
 import { sendSms } from '@/lib/sendSms'
+import { deductEventStock } from '@/lib/event-stock'
 
 // ─── Mail Lock (idempotencia) ─────────────────────────────────────────────
 async function acquireMailLock(paymentId: string): Promise<boolean> {
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       pickupAddress,dropoffAddress,
       flightNumber,
       luggage23kg,luggage10kg,ninos,isNightTime,
+      isEvent,eventId,stockDeducted,
       payFullNow,depositPercent,
       translations
     },
@@ -88,6 +90,13 @@ export async function POST(req: Request) {
 
     if (!orders?.length)
       return NextResponse.json({ ok: true, note: 'no-orders' })
+
+    // Descontar cupos de eventos en Sanity
+    try {
+      await deductEventStock(orders)
+    } catch (stockErr) {
+      console.error('[mollie/webhook] Error descontando cupos de eventos:', stockErr)
+    }
 
     // Calcular montos considerando todos los servicios
     let totalAmount = 0

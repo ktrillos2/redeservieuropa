@@ -7,6 +7,7 @@ import { serverClient } from '@/sanity/lib/server-client'
 import { buildOrderEventPayload, createCalendarEvent, getCalendarEventById } from '@/lib/google-calendar'
 import { sendMail } from '@/lib/mailer'
 import { renderClientThanksEmailMulti, renderAdminNewServicesEmailMulti } from '@/lib/email-templates'
+import { deductEventStock } from '@/lib/event-stock'
 
 /*───────────────────────────────────────────────────────────────*
  *   🔐 MailLock atómico para evitar correos duplicados
@@ -90,6 +91,7 @@ export async function POST(req: Request) {
           pickupAddress,dropoffAddress,
           flightNumber,
           luggage23kg,luggage10kg,ninos,ninosMenores9,isNightTime,
+          isEvent,eventId,stockDeducted,
           payFullNow,depositPercent
         },
         payment{status,method,requestedMethod,currency,payFullNow,depositPercent},
@@ -111,6 +113,13 @@ export async function POST(req: Request) {
           'metadata.updatedAt': new Date().toISOString(),
         }).commit()
         console.log('[orders/sync] order patched', { orderId: o._id, status: 'paid' })
+      }
+
+      /*──────── Descontar cupos de eventos en Sanity ────────*/
+      try {
+        await deductEventStock(orders)
+      } catch (stockErr) {
+        console.error('[orders/sync] Error descontando cupos de eventos:', stockErr)
       }
     }
 

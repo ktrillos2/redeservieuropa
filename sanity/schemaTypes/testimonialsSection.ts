@@ -10,7 +10,14 @@ export const testimonialItem = defineType({
     defineField({ name: 'rating', title: 'Puntuación', type: 'number', validation: (r) => r.min(1).max(5), initialValue: 5 }),
     defineField({ name: 'comment', title: 'Comentario', type: 'text', rows: 4, validation: (r) => r.required() }),
     defineField({ name: 'service', title: 'Servicio', type: 'string' }),
-    defineField({ name: 'avatar', title: 'Imagen/Avatar', type: 'image', options: { hotspot: true } }),
+    defineField({ name: 'avatar', title: 'Imagen/Avatar Principal', type: 'image', options: { hotspot: true } }),
+    defineField({
+      name: 'images',
+      title: 'Galería de Fotos',
+      type: 'array',
+      of: [{ type: 'image', options: { hotspot: true } }],
+      description: 'Múltiples fotos para mostrar en el carrusel de la tarjeta.',
+    }),
     defineField({
       name: 'translations',
       title: 'Traducciones',

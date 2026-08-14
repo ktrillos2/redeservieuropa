@@ -5,7 +5,7 @@ import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/contexts/i18n-context'
-import { CheckCircle, Clock, Map, Car, MapPin, Users, Mail, Loader2, Calendar } from 'lucide-react'
+import { CheckCircle, Clock, Map, Car, MapPin, Users, Mail, Loader2, Calendar, AlertCircle } from 'lucide-react'
 
 // ===== Traducciones locales =====
 const GRACIAS_TRANSLATIONS = {
@@ -65,6 +65,8 @@ const GRACIAS_TRANSLATIONS = {
       noPaymentId: 'No se encontró la reserva en el navegador.',
       noPaymentIdDetail: 'Si volviste directamente a esta página sin pasar por el checkout, no podremos recuperar el pedido.',
       noOrders: 'No se encontraron órdenes todavía para esta referencia. Si acabas de pagar, puede tardar unos segundos en sincronizarse.',
+      stayOnPageTitle: '¡Información Importante!',
+      stayOnPageDetail: 'Por favor no salgas de esta página hasta ver el resumen completo de tus servicios a continuación, para confirmar que todo se registró y envió correctamente.',
       checkSpam: '¿No ves el correo de confirmación?',
       checkSpamDetail: 'Revisa tu carpeta de SPAM o correo no deseado.',
       needChanges: '¿Necesitas hacer alguna modificación?',
@@ -131,6 +133,8 @@ const GRACIAS_TRANSLATIONS = {
       noPaymentId: 'Booking reference not found in browser.',
       noPaymentIdDetail: 'If you came directly to this page without going through checkout, we cannot retrieve the order.',
       noOrders: 'No orders found yet for this reference. If you just paid, it may take a few seconds to sync.',
+      stayOnPageTitle: 'Important Information!',
+      stayOnPageDetail: 'Please do not leave this page until you see the full summary of your services below, to confirm everything was registered and sent successfully.',
       checkSpam: 'Don\'t see the confirmation email?',
       checkSpamDetail: 'Check your SPAM or junk folder.',
       needChanges: 'Need to make any changes?',
@@ -197,6 +201,8 @@ const GRACIAS_TRANSLATIONS = {
       noPaymentId: 'Référence de réservation introuvable dans le navigateur.',
       noPaymentIdDetail: 'Si vous êtes arrivé directement sur cette page sans passer par le paiement, nous ne pouvons pas récupérer la commande.',
       noOrders: 'Aucune commande trouvée pour cette référence. Si vous venez de payer, cela peut prendre quelques secondes pour se synchroniser.',
+      stayOnPageTitle: 'Information Importante !',
+      stayOnPageDetail: 'Veuillez ne pas quitter cette page avant d\'avoir vu le récapitulatif complet de vos services ci-dessous, afin de confirmer que tout a été enregistré et envoyé correctement.',
       checkSpam: 'Vous ne voyez pas l\'email de confirmation ?',
       checkSpamDetail: 'Vérifiez votre dossier SPAM ou courrier indésirable.',
       needChanges: 'Besoin de modifier votre réservation ?',
@@ -549,6 +555,15 @@ export default function GraciasPage() {
             )}
             <h1 className="text-3xl md:text-5xl font-serif text-[#4A0E0E] uppercase font-bold tracking-wider">{title}</h1>
             <p className="text-base md:text-lg text-muted-foreground max-w-xl mx-auto">{desc}</p>
+          </div>
+
+          {/* Stay on page confirmation banner */}
+          <div className="bg-amber-50/90 border-2 border-amber-300 text-amber-950 p-4 md:p-5 rounded-2xl mb-6 flex gap-3.5 items-start max-w-2xl mx-auto shadow-sm">
+            <AlertCircle className="w-6 h-6 shrink-0 text-amber-600 mt-0.5" />
+            <div className="text-sm md:text-base leading-relaxed">
+              <strong className="font-bold text-amber-900 block mb-0.5">{tr.messages.stayOnPageTitle}</strong>
+              <span>{tr.messages.stayOnPageDetail}</span>
+            </div>
           </div>
 
           {/* Warnings */}

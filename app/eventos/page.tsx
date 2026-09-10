@@ -73,11 +73,22 @@ export default function EventosPage() {
       contactEmail: "",
       isNightTime,
       extraLuggage: false,
-  pricePerPerson: event.pricePerPerson,
+      pricePerPerson: event.pricePerPerson,
       totalPrice: event.pricePerPerson, // precio por persona (1 cupo)
     }
 
+    const itemWithId = {
+      ...bookingData,
+      id: Date.now(),
+      isEvent: true,
+      tipo: "evento",
+    }
+
     localStorage.setItem("bookingData", JSON.stringify(bookingData))
+    localStorage.setItem("carritoState", JSON.stringify([itemWithId]))
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("cart-updated"))
+    }
     router.push("/checkout")
   }
 

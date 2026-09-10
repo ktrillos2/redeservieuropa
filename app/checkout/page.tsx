@@ -8,18 +8,137 @@ import { StepServiceDetails } from "@/components/checkout/step-service-details";
 import { StepPayment } from "@/components/checkout/step-payment";
 import { AddServiceModal } from "@/components/checkout/add-service-modal";
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/contexts/i18n-context";
-import { ChevronRight, Check } from "lucide-react";
+import { ChevronRight, Check, ShoppingCart, Plus } from "lucide-react";
 
 import { calcBaseTransferPrice, isNightTime } from "@/lib/pricing";
 import { computePriceForPax } from "@/sanity/lib/price";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Metadata } from "next";
 
-// This is a client component, so we can't export Metadata directly if it was a server component, 
-// For now, I'll add the H1 clearly in the component.
+function EmptyCartState({ onAddService }: { onAddService: () => void }) {
+  const { locale } = useTranslation();
+
+  const texts = {
+    es: {
+      emptyBadge: "0 servicios",
+      title: "Tu carrito está vacío",
+      subtitle: "No tienes ningún tour, traslado ni evento en tu reserva actual. Agrega servicios para continuar o cotizar tu viaje.",
+      addService: "Añadir Servicio / Tour",
+      exploreTours: "Explorar Tours",
+      exploreTransfers: "Cotizar Traslados",
+      exploreEvents: "Ver Eventos",
+      home: "Volver al Inicio",
+      optionsLabel: "O descubre nuestras opciones disponibles:",
+    },
+    en: {
+      emptyBadge: "0 services",
+      title: "Your cart is empty",
+      subtitle: "You don't have any tours, transfers, or events in your current booking. Add services to continue your reservation.",
+      addService: "Add Service / Tour",
+      exploreTours: "Explore Tours",
+      exploreTransfers: "Book Transfers",
+      exploreEvents: "View Events",
+      home: "Back to Home",
+      optionsLabel: "Or explore available options:",
+    },
+    fr: {
+      emptyBadge: "0 services",
+      title: "Votre panier est vide",
+      subtitle: "Vous n'avez aucun tour, transfert ou événement dans votre réservation actuelle. Ajoutez des services pour continuer.",
+      addService: "Ajouter un Service / Tour",
+      exploreTours: "Explorer les Tours",
+      exploreTransfers: "Réserver un Transfert",
+      exploreEvents: "Voir les Événements",
+      home: "Retour à l'Accueil",
+      optionsLabel: "Ou découvrez nos options disponibles :",
+    },
+  }[locale] || {
+    emptyBadge: "0 servicios",
+    title: "Tu carrito está vacío",
+    subtitle: "No tienes ningún tour, traslado ni evento en tu reserva actual. Agrega servicios para continuar o cotizar tu viaje.",
+    addService: "Añadir Servicio / Tour",
+    exploreTours: "Explorar Tours",
+    exploreTransfers: "Cotizar Traslados",
+    exploreEvents: "Ver Eventos",
+    home: "Volver al Inicio",
+    optionsLabel: "O descubre nuestras opciones disponibles:",
+  };
+
+  return (
+    <section aria-labelledby="empty-cart-title" className="max-w-2xl mx-auto my-8 sm:my-12 text-center px-2">
+      <Card className="border-[#4A0E0E]/15 shadow-2xl bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-12 overflow-hidden relative">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-[#D4C483]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#4A0E0E]/5 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
+
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-[#4A0E0E]/5 border border-[#4A0E0E]/15 flex items-center justify-center mb-6 shadow-inner animate-in zoom-in-75 duration-300">
+            <ShoppingCart className="w-10 h-10 sm:w-12 sm:h-12 text-[#4A0E0E]" />
+          </div>
+
+          <Badge className="bg-[#4A0E0E]/10 text-[#4A0E0E] border-0 text-xs font-bold uppercase tracking-widest px-3 py-1 mb-4">
+            {texts.emptyBadge}
+          </Badge>
+
+          <h2 id="empty-cart-title" className="text-2xl sm:text-3xl font-bold font-serif text-[#4A0E0E] mb-3">
+            {texts.title}
+          </h2>
+
+          <p className="text-muted-foreground text-sm sm:text-base max-w-md mx-auto mb-8 leading-relaxed">
+            {texts.subtitle}
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto justify-center mb-6">
+            <Button
+              onClick={onAddService}
+              className="w-full sm:w-auto bg-[#4A0E0E] hover:bg-[#3A0B0B] text-white font-bold h-12 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
+            >
+              <Plus className="w-4 h-4" />
+              {texts.addService}
+            </Button>
+            <Link href="/" className="w-full sm:w-auto">
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto border-[#4A0E0E]/30 text-[#4A0E0E] hover:bg-[#4A0E0E]/5 font-bold h-12 px-6 rounded-xl cursor-pointer touch-manipulation"
+              >
+                {texts.home}
+              </Button>
+            </Link>
+          </div>
+
+          {/* Quick Category Exploration */}
+          <div className="pt-6 border-t border-[#4A0E0E]/10 w-full">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground font-bold mb-3">
+              {texts.optionsLabel}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/#tours">
+                <Button variant="ghost" size="sm" className="text-xs font-semibold text-[#4A0E0E] hover:bg-[#4A0E0E]/10 rounded-lg">
+                  {texts.exploreTours} →
+                </Button>
+              </Link>
+              <Link href="/#traslados">
+                <Button variant="ghost" size="sm" className="text-xs font-semibold text-[#4A0E0E] hover:bg-[#4A0E0E]/10 rounded-lg">
+                  {texts.exploreTransfers} →
+                </Button>
+              </Link>
+              <Link href="/eventos">
+                <Button variant="ghost" size="sm" className="text-xs font-semibold text-[#4A0E0E] hover:bg-[#4A0E0E]/10 rounded-lg">
+                  {texts.exploreEvents} →
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}
 
 function computeFromTransferDoc(pax: number, doc: any, vehiculo?: string) {
   const n = Math.max(1, Math.floor(Number(pax) || 1));
@@ -64,54 +183,53 @@ export default function CheckoutPage() {
       const savedCart = localStorage.getItem("carritoState");
       
       let cart: any[] = [];
-      if (savedCart) {
+      let hasCartStorage = false;
+
+      if (savedCart !== null) {
+        hasCartStorage = true;
         try {
           const parsed = JSON.parse(savedCart);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             cart = parsed;
           }
         } catch {}
       }
 
-      if (savedBooking) {
+      if (!hasCartStorage && savedBooking) {
         try {
           const parsed = JSON.parse(savedBooking);
           setBookingData(parsed);
-          if (cart.length === 0) {
-            const initialPickup = parsed.pickupAddress || parsed.originLabel || parsed.origen || parsed.originKey || (parsed.transferDoc?.from) || "";
-            const initialDropoff = parsed.dropoffAddress || parsed.destinationLabel || parsed.destino || parsed.destinationKey || (parsed.transferDoc?.to) || "";
-            const initialItem = {
-              ...parsed,
-              id: parsed.id || Date.now(),
-              tipo: parsed.tipo || (parsed.isEvent || parsed.tourId || parsed.tourDoc ? "tour" : "traslado"),
-              passengers: Number(parsed.passengers || parsed.pasajeros || 1),
-              pasajeros: Number(parsed.passengers || parsed.pasajeros || 1),
-              date: parsed.date || parsed.fecha || "",
-              time: parsed.time || parsed.hora || "",
-              origen: parsed.origen || parsed.originKey || "",
-              destino: parsed.destino || parsed.destinationKey || "",
-              originLabel: parsed.originLabel || parsed.origen || "",
-              destinationLabel: parsed.destinationLabel || parsed.destino || "",
-              pickupAddress: initialPickup,
-              dropoffAddress: initialDropoff,
-              vehiculo: parsed.vehiculo || parsed.vehicleType || "coche",
-              vehicleType: parsed.vehiculo || parsed.vehicleType || "coche",
-              totalPrice: parsed.totalPrice || parsed.basePrice || 0,
-              basePrice: parsed.basePrice || parsed.totalPrice || 0,
-              serviceLabel: parsed.serviceLabel || (parsed.origen && parsed.destino ? `${parsed.origen} → ${parsed.destino}` : ""),
-            };
-            cart = [initialItem];
-            localStorage.setItem("carritoState", JSON.stringify(cart));
-            if (typeof window !== "undefined") {
-              window.dispatchEvent(new Event("cart-updated"));
-            }
+          const initialPickup = parsed.pickupAddress || parsed.originLabel || parsed.origen || parsed.originKey || (parsed.transferDoc?.from) || "";
+          const initialDropoff = parsed.dropoffAddress || parsed.destinationLabel || parsed.destino || parsed.destinationKey || (parsed.transferDoc?.to) || "";
+          const initialItem = {
+            ...parsed,
+            id: parsed.id || Date.now(),
+            tipo: parsed.tipo || (parsed.isEvent ? "evento" : parsed.tourId || parsed.tourDoc ? "tour" : "traslado"),
+            passengers: Number(parsed.passengers || parsed.pasajeros || 1),
+            pasajeros: Number(parsed.passengers || parsed.pasajeros || 1),
+            date: parsed.date || parsed.fecha || "",
+            time: parsed.time || parsed.hora || "",
+            origen: parsed.origen || parsed.originKey || "",
+            destino: parsed.destino || parsed.destinationKey || "",
+            originLabel: parsed.originLabel || parsed.origen || "",
+            destinationLabel: parsed.destinationLabel || parsed.destino || "",
+            pickupAddress: initialPickup,
+            dropoffAddress: initialDropoff,
+            vehiculo: parsed.vehiculo || parsed.vehicleType || "coche",
+            vehicleType: parsed.vehiculo || parsed.vehicleType || "coche",
+            totalPrice: parsed.totalPrice || parsed.basePrice || 0,
+            basePrice: parsed.basePrice || parsed.totalPrice || 0,
+            serviceLabel: parsed.serviceLabel || (parsed.origen && parsed.destino ? `${parsed.origen} → ${parsed.destino}` : ""),
+          };
+          cart = [initialItem];
+          localStorage.setItem("carritoState", JSON.stringify(cart));
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("cart-updated"));
           }
         } catch {}
       }
 
-      if (cart.length > 0) {
-        setCarritoState(cart);
-      }
+      setCarritoState(cart);
     } catch (e) {
       console.error("Error loading checkout data", e);
     }
@@ -119,15 +237,7 @@ export default function CheckoutPage() {
 
   // Compute items for the summary & forms
   const items = useMemo(() => {
-    const list = carritoState.length > 0 ? [...carritoState] : (bookingData ? [{
-      ...bookingData,
-      id: bookingData.id || 1,
-      tipo: bookingData.isEvent || bookingData.tourId || bookingData.tourDoc ? "tour" : "traslado",
-      passengers: Number(bookingData.passengers || bookingData.pasajeros || 1),
-      pasajeros: Number(bookingData.passengers || bookingData.pasajeros || 1),
-      pickupAddress: bookingData.pickupAddress || bookingData.originLabel || bookingData.origen || bookingData.originKey || (bookingData.transferDoc?.from) || "",
-      dropoffAddress: bookingData.dropoffAddress || bookingData.destinationLabel || bookingData.destino || bookingData.destinationKey || (bookingData.transferDoc?.to) || "",
-    }] : []);
+    const list = [...carritoState];
     
     // Recalculate price dynamically for each item to handle passenger count and time changes
     return list.map(item => {
@@ -428,18 +538,29 @@ export default function CheckoutPage() {
     });
   };
 
-  const handleRemoveItem = (id: number) => {
-    setCarritoState(prev => {
-      const next = prev.filter(item => item.id !== id);
+  const handleRemoveItem = (id: number | string) => {
+    setCarritoState((prev) => {
+      const next = prev.filter((item) => String(item.id) !== String(id));
       try {
         localStorage.setItem("carritoState", JSON.stringify(next));
-        if (typeof window !== "undefined") window.dispatchEvent(new Event("cart-updated"));
+        if (next.length === 0) {
+          localStorage.removeItem("bookingData");
+          localStorage.removeItem("carritoCotizaciones");
+          setBookingData(null);
+        }
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("cart-updated"));
+        }
       } catch {}
-      if (activeItemIndex >= next.length) {
-        setActiveItemIndex(Math.max(0, next.length - 1));
-      }
       return next;
     });
+
+    setActiveItemIndex((prevIdx) => {
+      const remaining = carritoState.filter((item) => String(item.id) !== String(id)).length;
+      if (remaining === 0) return 0;
+      return Math.max(0, Math.min(prevIdx, remaining - 1));
+    });
+
     toast({
       title: locale === "es" ? "Servicio Eliminado" : locale === "en" ? "Service Removed" : "Service Supprimé",
       description: locale === "es" ? "El servicio ha sido eliminado de tu reserva." : locale === "en" ? "The service has been removed from your booking." : "Le service a été supprimé de votre réservation.",
@@ -712,107 +833,111 @@ export default function CheckoutPage() {
       <h1 className="sr-only">Checkout - Confirmación de Reserva | REDESERVI PARIS</h1>
 
       <main className="flex-grow pt-40 pb-12 lg:pt-48 container mx-auto px-4 max-w-7xl">
-        <div className="flex flex-col lg:flex-row gap-8 h-full items-start w-full">
-          {/* Left Column: Steps and Form (order-2 on mobile, order-1 on desktop) */}
-          <div className="order-2 lg:order-1 flex-grow w-full lg:w-2/3 space-y-8">
-            {/* Step Indicator */}
-            <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-[#4A0E0E]/10">
-              {steps.map((s, idx) => (
-                <div key={s.id} className="flex items-center flex-1 last:flex-none">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold transition-all ${
-                      step >= s.id ? "bg-[#4A0E0E] text-white" : "bg-muted text-muted-foreground"
-                    }`}>
-                      {step > s.id ? <Check className="w-5 h-5" /> : s.id}
+        {items.length === 0 ? (
+          <EmptyCartState onAddService={() => setIsAddModalOpen(true)} />
+        ) : (
+          <div className="flex flex-col lg:flex-row gap-8 h-full items-start w-full">
+            {/* Left Column: Steps and Form (order-2 on mobile, order-1 on desktop) */}
+            <div className="order-2 lg:order-1 flex-grow w-full lg:w-2/3 space-y-8">
+              {/* Step Indicator */}
+              <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-[#4A0E0E]/10">
+                {steps.map((s, idx) => (
+                  <div key={s.id} className="flex items-center flex-1 last:flex-none">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold transition-all ${
+                        step >= s.id ? "bg-[#4A0E0E] text-white" : "bg-muted text-muted-foreground"
+                      }`}>
+                        {step > s.id ? <Check className="w-5 h-5" /> : s.id}
+                      </div>
+                      <span className={`hidden sm:inline font-bold ${step >= s.id ? "text-[#4A0E0E]" : "text-muted-foreground"}`}>
+                        {s.label}
+                      </span>
                     </div>
-                    <span className={`hidden sm:inline font-bold ${step >= s.id ? "text-[#4A0E0E]" : "text-muted-foreground"}`}>
-                      {s.label}
-                    </span>
+                    {idx < steps.length - 1 && (
+                      <div className="flex-grow mx-4 h-[2px] bg-muted relative overflow-hidden">
+                        <div 
+                          className="absolute inset-0 bg-[#4A0E0E] transition-all duration-500" 
+                          style={{ width: step > s.id ? "100%" : "0%" }}
+                        />
+                      </div>
+                    )}
                   </div>
-                  {idx < steps.length - 1 && (
-                    <div className="flex-grow mx-4 h-[2px] bg-muted relative overflow-hidden">
-                      <div 
-                        className="absolute inset-0 bg-[#4A0E0E] transition-all duration-500" 
-                        style={{ width: step > s.id ? "100%" : "0%" }}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
+
+              {/* Form Card */}
+              <Card className="border-none shadow-xl overflow-hidden bg-white/90 backdrop-blur-sm min-h-[500px]">
+                <CardContent className="p-8 md:p-12">
+                  <>
+                    {step === 1 && (
+                      <div
+                        key="step1"
+                        className="animate-in fade-in slide-in-from-left-4 duration-300"
+                      >
+                        <StepContact 
+                          data={bookingData || {}} 
+                          updateData={updateContactData} 
+                          onNext={handleNext}
+                          errors={errors}
+                        />
+                      </div>
+                    )}
+                    {step === 2 && (
+                      <div
+                        key="step2"
+                        className="animate-in fade-in slide-in-from-right-4 duration-300"
+                      >
+                        <StepServiceDetails 
+                          items={items} 
+                          updateItem={updateItemDetail}
+                          updateAllItems={updateAllItemsDetail} 
+                          onNext={handleNext} 
+                          onBack={handleBack}
+                          errors={errors}
+                          activeItemIndex={activeItemIndex}
+                          setActiveItemIndex={setActiveItemIndex}
+                          onRemoveItem={handleRemoveItem}
+                          onAddService={() => setIsAddModalOpen(true)}
+                          onAddReturn={handleAddReturn}
+                        />
+                      </div>
+                    )}
+                    {step === 3 && (
+                      <div
+                        key="step3"
+                        className="animate-in fade-in slide-in-from-right-4 duration-300"
+                      >
+                        <StepPayment 
+                          onBack={handleBack} 
+                          onConfirm={handleConfirm}
+                          isProcessing={isProcessing}
+                          deposit={totals.deposit}
+                          total={totals.total}
+                        />
+                      </div>
+                    )}
+                  </>
+                </CardContent>
+              </Card>
             </div>
 
-            {/* Form Card */}
-            <Card className="border-none shadow-xl overflow-hidden bg-white/90 backdrop-blur-sm min-h-[500px]">
-              <CardContent className="p-8 md:p-12">
-                <>
-                  {step === 1 && (
-                    <div
-                      key="step1"
-                      className="animate-in fade-in slide-in-from-left-4 duration-300"
-                    >
-                      <StepContact 
-                        data={bookingData || {}} 
-                        updateData={updateContactData} 
-                        onNext={handleNext}
-                        errors={errors}
-                      />
-                    </div>
-                  )}
-                  {step === 2 && (
-                    <div
-                      key="step2"
-                      className="animate-in fade-in slide-in-from-right-4 duration-300"
-                    >
-                      <StepServiceDetails 
-                        items={items} 
-                        updateItem={updateItemDetail}
-                        updateAllItems={updateAllItemsDetail} 
-                        onNext={handleNext} 
-                        onBack={handleBack}
-                        errors={errors}
-                        activeItemIndex={activeItemIndex}
-                        setActiveItemIndex={setActiveItemIndex}
-                        onRemoveItem={handleRemoveItem}
-                        onAddService={() => setIsAddModalOpen(true)}
-                        onAddReturn={handleAddReturn}
-                      />
-                    </div>
-                  )}
-                  {step === 3 && (
-                    <div
-                      key="step3"
-                      className="animate-in fade-in slide-in-from-right-4 duration-300"
-                    >
-                      <StepPayment 
-                        onBack={handleBack} 
-                        onConfirm={handleConfirm}
-                        isProcessing={isProcessing}
-                        deposit={totals.deposit}
-                        total={totals.total}
-                      />
-                    </div>
-                  )}
-                </>
-              </CardContent>
-            </Card>
+            {/* Right Column: Summary (order-1 on mobile, order-2 on desktop) */}
+            <aside className="order-1 lg:order-2 w-full lg:w-1/3">
+              <div className="sticky top-32">
+                <CheckoutSummary 
+                  items={items} 
+                  total={totals.total} 
+                  deposit={totals.deposit}
+                  activeItemIndex={activeItemIndex}
+                  setActiveItemIndex={setActiveItemIndex} 
+                  onAddQuote={() => setIsAddModalOpen(true)}
+                  onRemoveItem={handleRemoveItem}
+                  onAddReturn={handleAddReturn}
+                />
+              </div>
+            </aside>
           </div>
-
-          {/* Right Column: Summary (order-1 on mobile, order-2 on desktop) */}
-          <aside className="order-1 lg:order-2 w-full lg:w-1/3">
-            <div className="sticky top-32">
-              <CheckoutSummary 
-                items={items} 
-                total={totals.total} 
-                deposit={totals.deposit}
-                activeItemIndex={activeItemIndex}
-                setActiveItemIndex={setActiveItemIndex} 
-                onAddQuote={() => setIsAddModalOpen(true)}
-                onRemoveItem={handleRemoveItem}
-                onAddReturn={handleAddReturn}
-              />
-            </div>
-          </aside>
-        </div>
+        )}
       </main>
 
       <Footer />

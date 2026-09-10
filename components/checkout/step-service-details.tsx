@@ -16,7 +16,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { isNightTime } from "@/lib/pricing";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface StepServiceDetailsProps {
   items: any[];
@@ -27,7 +36,7 @@ interface StepServiceDetailsProps {
   errors: Record<string, string>;
   activeItemIndex?: number;
   setActiveItemIndex?: (idx: number) => void;
-  onRemoveItem?: (id: number) => void;
+  onRemoveItem?: (id: number | string) => void;
   onAddService?: () => void;
   onAddReturn?: (sourceItem: any) => void;
 }
@@ -59,6 +68,7 @@ export function StepServiceDetails({
 }: StepServiceDetailsProps) {
   const { locale } = useTranslation();
   const [useSameInfo, setUseSameInfo] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<any | null>(null);
 
   const texts = {
     es: {
@@ -85,8 +95,15 @@ export function StepServiceDetails({
       addService: "Añadir Servicio",
       addReturn: "Reservar Regreso",
       removeService: "Eliminar este servicio",
+      removeTour: "Eliminar este tour",
+      removeEvent: "Eliminar este evento",
+      deleteConfirmTitle: "¿Eliminar servicio de la reserva?",
+      deleteConfirmDesc: "¿Estás seguro de que deseas eliminar este servicio de tu reserva? El total se actualizará automáticamente.",
+      cancel: "Cancelar",
+      confirmDelete: "Sí, eliminar",
       complete: "Completo",
       missingInfo: "Falta info",
+      service: "Servicio",
       transfer: "Traslado",
       tour: "Tour",
       passengers: "Pasajeros",
@@ -128,8 +145,15 @@ export function StepServiceDetails({
       addService: "Add Service",
       addReturn: "Book Return",
       removeService: "Remove this service",
+      removeTour: "Remove this tour",
+      removeEvent: "Remove this event",
+      deleteConfirmTitle: "Remove service from booking?",
+      deleteConfirmDesc: "Are you sure you want to remove this service from your booking? The total will update automatically.",
+      cancel: "Cancel",
+      confirmDelete: "Yes, remove",
       complete: "Complete",
       missingInfo: "Missing info",
+      service: "Service",
       transfer: "Transfer",
       tour: "Tour",
       passengers: "Passengers",
@@ -171,8 +195,15 @@ export function StepServiceDetails({
       addService: "Ajouter un Service",
       addReturn: "Réserver Retour",
       removeService: "Supprimer ce service",
+      removeTour: "Supprimer ce tour",
+      removeEvent: "Supprimer cet événement",
+      deleteConfirmTitle: "Supprimer le service de la réservation ?",
+      deleteConfirmDesc: "Êtes-vous sûr de vouloir supprimer ce service de votre réservation ? Le montant total sera mis à jour automatiquement.",
+      cancel: "Annuler",
+      confirmDelete: "Oui, supprimer",
       complete: "Complet",
       missingInfo: "Info manquante",
+      service: "Service",
       transfer: "Transfert",
       tour: "Tour",
       passengers: "Passagers",
@@ -214,10 +245,18 @@ export function StepServiceDetails({
     addService: "Añadir Servicio",
     addReturn: "Reservar Regreso",
     removeService: "Eliminar este servicio",
+    removeTour: "Eliminar este tour",
+    removeEvent: "Eliminar este evento",
+    deleteConfirmTitle: "¿Eliminar servicio de la reserva?",
+    deleteConfirmDesc: "¿Estás seguro de que deseas eliminar este servicio de tu reserva? El total se actualizará automáticamente.",
+    cancel: "Cancelar",
+    confirmDelete: "Sí, eliminar",
     complete: "Completo",
     missingInfo: "Falta info",
+    service: "Servicio",
     transfer: "Traslado",
     tour: "Tour",
+    event: "Evento",
     passengers: "Pasajeros",
     children: "Niños",
     childrenAges: "Edades de los niños",
@@ -429,7 +468,23 @@ export function StepServiceDetails({
                     </Badge>
                   )}
                 </div>
-                <span className="text-xs text-[#4A0E0E]/60 font-mono">{item.date} {item.time}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[#4A0E0E]/60 font-mono">{item.date} {item.time}</span>
+                  {onRemoveItem && (
+                    <button
+                      type="button"
+                      onClick={() => setItemToDelete(item)}
+                      className="flex items-center gap-1 text-xs font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100/80 border border-red-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer touch-manipulation ml-2"
+                      title={isEventItem ? texts.removeEvent : item.tipo === "tour" ? texts.removeTour : texts.removeService}
+                      aria-label={`${texts.removeService}: ${item.tourTitle || item.serviceSubLabel || texts.service}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">
+                        {isEventItem ? texts.removeEvent : item.tipo === "tour" ? texts.removeTour : texts.removeService}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <CardContent className="p-6 space-y-6">
@@ -964,16 +1019,15 @@ export function StepServiceDetails({
                     {texts.addService}
                   </button>
                 )}
-                {/* Remove */}
-                {items.length > 1 && onRemoveItem && (
+                {/* Remove (accessible on both mobile and PC) */}
+                {onRemoveItem && (
                   <button
-                    onClick={() => {
-                      onRemoveItem(item.id);
-                    }}
-                    className="flex items-center gap-1.5 text-xs font-bold text-red-500 hover:text-red-700 border border-red-200 hover:border-red-400 px-3 py-1.5 rounded-lg transition-all ml-auto"
+                    type="button"
+                    onClick={() => setItemToDelete(item)}
+                    className="flex items-center gap-1.5 text-xs font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100/80 border border-red-200 hover:border-red-400 px-3 py-1.5 rounded-lg transition-all ml-auto cursor-pointer touch-manipulation"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    {texts.removeService}
+                    {isEventItem ? texts.removeEvent : item.tipo === "tour" ? texts.removeTour : texts.removeService}
                   </button>
                 )}
               </div>
@@ -1008,6 +1062,47 @@ export function StepServiceDetails({
           <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
         </Button>
       </div>
+
+      {/* Confirmation Dialog for deletion */}
+      <AlertDialog open={!!itemToDelete} onOpenChange={(open) => !open && setItemToDelete(null)}>
+        <AlertDialogContent className="bg-white rounded-2xl border border-[#4A0E0E]/15 p-6 max-w-md mx-4">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-bold text-[#4A0E0E]">
+              {texts.deleteConfirmTitle}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-muted-foreground pt-1">
+              {texts.deleteConfirmDesc}
+              {itemToDelete && (
+                <span className="block mt-2 p-2.5 rounded-lg bg-[#4A0E0E]/5 text-[#4A0E0E] font-semibold text-xs border border-[#4A0E0E]/10 truncate">
+                  {itemToDelete.isEvent || itemToDelete.tipo === "evento"
+                    ? (itemToDelete.eventTitle || itemToDelete.title || itemToDelete.serviceSubLabel || texts.event)
+                    : itemToDelete.tipo === "tour"
+                    ? (itemToDelete.tourTitle || itemToDelete.tourDoc?.title || texts.tour)
+                    : [itemToDelete.originLabel || itemToDelete.origen, itemToDelete.destinationLabel || itemToDelete.destino]
+                        .filter((v: any) => v && String(v).toLowerCase() !== "undefined" && String(v).trim() !== "")
+                        .join(" → ") || texts.transfer}
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row justify-end gap-2 sm:gap-2 pt-3">
+            <AlertDialogCancel className="mt-0 rounded-xl border-[#4A0E0E]/20 text-[#4A0E0E] hover:bg-[#4A0E0E]/5 font-semibold text-xs h-10 px-4">
+              {texts.cancel}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (itemToDelete && onRemoveItem) {
+                  onRemoveItem(itemToDelete.id);
+                  setItemToDelete(null);
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs h-10 px-4 transition-colors"
+            >
+              {texts.confirmDelete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

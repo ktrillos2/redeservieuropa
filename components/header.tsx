@@ -94,9 +94,9 @@ export function Header({
       try {
         const savedCart = localStorage.getItem("carritoState")
         const savedBooking = localStorage.getItem("bookingData")
-        if (savedCart) {
+        if (savedCart !== null) {
           const parsed = JSON.parse(savedCart)
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             setCartCount(parsed.length)
             return
           }

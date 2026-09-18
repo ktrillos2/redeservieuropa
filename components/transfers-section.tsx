@@ -12,6 +12,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { client } from "@/sanity/lib/client"
 import { TRANSFERS_LIST_QUERY, TRANSFERS_SECTION_CONTENT_QUERY } from "@/sanity/lib/queries"
 import { useTranslation } from "@/contexts/i18n-context"
+import { trackAddToCart } from "@/lib/fpixel"
 
 type Route = {
   from: string
@@ -187,6 +188,15 @@ export function TransfersSection() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("cart-updated"))
   }
+
+  // Tracking: AddToCart al reservar traslado desde la sección de traslados
+  trackAddToCart({
+    content_name: `${origin} → ${destination}`,
+    content_category: "Transfer",
+    value: Number(base || 0),
+    currency: "EUR",
+  })
+
   router.push("/checkout")
 }
 

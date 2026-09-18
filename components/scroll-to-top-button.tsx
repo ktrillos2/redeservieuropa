@@ -3,6 +3,7 @@
 import { useScrollToTop } from "@/hooks/use-scroll-to-top"
 import { useTranslation } from "@/contexts/i18n-context"
 import { useMemo } from "react"
+import { trackContact } from "@/lib/fpixel"
 
 const buttonTexts = {
   es: {
@@ -36,6 +37,7 @@ export function ScrollToTopButton({ whatsappNumber, defaultMessage }: ScrollToTo
     const phoneNumber = (whatsappNumber || fallbackNumber).replace(/[^\d]/g, "")
     const message = defaultMessage || "¡Hola! Me interesa conocer más sobre sus servicios."
     const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`
+    trackContact("WhatsApp Flotante")
     window.open(whatsappUrl, "_blank")
   }
 

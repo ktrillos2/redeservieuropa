@@ -16,6 +16,7 @@ import { contactFormSchema, type ContactFormValues } from '@/lib/validation'
 import { client } from "@/sanity/lib/client"
 import { GENERAL_INFO_QUERY, CONTACT_SECTION_QUERY } from "@/sanity/lib/queries"
 import { useTranslation } from "@/contexts/i18n-context"
+import { trackLead, trackContact } from "@/lib/fpixel"
 
 export function Contact() {
   const form = useForm<ContactFormValues>({
@@ -145,6 +146,10 @@ export function Contact() {
       if (!res.ok || !json?.ok) {
         throw new Error(json?.error || `Error ${res.status}`)
       }
+      // Tracking: Lead al enviar formulario de contacto
+      trackLead({
+        content_name: "Formulario Contacto Web",
+      })
       setSubmitted(true)
       form.reset()
     } catch (e: any) {
@@ -339,6 +344,7 @@ export function Contact() {
                         href={`https://wa.me/${gi.contact.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(gi.defaultWhatsAppMessage || '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackContact("WhatsApp Contacto")}
                       >
                         <Button type="button" variant="outline" className="w-full h-14 text-base font-medium flex items-center gap-3 border-accent/20 hover:bg-accent/5 hover:text-accent transition-all duration-300">
                           <svg className="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">

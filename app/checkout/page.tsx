@@ -7,11 +7,17 @@ import { StepContact } from "@/components/checkout/step-contact";
 import { StepServiceDetails } from "@/components/checkout/step-service-details";
 import { StepPayment } from "@/components/checkout/step-payment";
 import { AddServiceModal } from "@/components/checkout/add-service-modal";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/contexts/i18n-context";
 import { ChevronRight, Check, ShoppingCart, Plus } from "lucide-react";
+import {
+  trackInitiateCheckout,
+  trackAddToCart,
+  trackLead,
+  trackAddPaymentInfo,
+} from "@/lib/fpixel";
 
 import { calcBaseTransferPrice, isNightTime } from "@/lib/pricing";
 import { computePriceForPax } from "@/sanity/lib/price";
@@ -315,6 +321,26 @@ export default function CheckoutPage() {
     return { total, deposit: Math.round(deposit * 100) / 100 };
   }, [items]);
 
+  // Tracking: InitiateCheckout (cuando el cliente ingresa al checkout con servicios)
+  const hasTrackedCheckoutRef = useRef(false);
+  useEffect(() => {
+    if (items.length > 0 && !hasTrackedCheckoutRef.current) {
+      hasTrackedCheckoutRef.current = true;
+      trackInitiateCheckout({
+        num_items: items.length,
+        content_ids: items.map((it) => String(it.id || it.serviceLabel || it.tipo || "servicio")),
+        contents: items.map((it) => ({
+          id: String(it.id || it.serviceLabel || it.tipo || "servicio"),
+          name: it.serviceLabel || it.serviceSubLabel || it.tourTitle || it.tipo || "Servicio",
+          quantity: 1,
+          item_price: Number(it.totalPrice || 0),
+        })),
+        value: totals.total,
+        currency: "EUR",
+      });
+    }
+  }, [items, totals.total]);
+
   const updateContactData = (fields: any) => {
     setBookingData((prev: any) => ({ ...prev, ...fields }));
   };
@@ -532,6 +558,15 @@ export default function CheckoutPage() {
       setActiveItemIndex(next.length - 1);
       return next;
     });
+
+    // Tracking: AddToCart al agregar nuevo servicio al carrito
+    trackAddToCart({
+      content_name: newItem.serviceLabel || newItem.serviceSubLabel || "Servicio añadido",
+      content_category: newItem.tipo === "tour" ? "Tour" : "Transfer",
+      value: Number(newItem.totalPrice || 0),
+      currency: "EUR",
+    });
+
     toast({
       title: locale === "es" ? "Servicio Añadido" : locale === "en" ? "Service Added" : "Service Ajouté",
       description: locale === "es" ? "Se ha añadido un nuevo servicio a tu reserva." : locale === "en" ? "A new service has been added to your booking." : "Un nouveau service a été ajouté à votre réservation.",
@@ -707,6 +742,15 @@ export default function CheckoutPage() {
   const handleNext = () => {
     const { isValid, errorServiceIndexes } = validateStep(step);
     if (isValid) {
+      // Tracking: Lead cuando el usuario completa el Paso 1 (Datos de contacto válidos)
+      if (step === 1) {
+        trackLead({
+          content_name: "Checkout - Contacto completado",
+          value: totals.total,
+          currency: "EUR",
+        });
+      }
+
       setStep(prev => prev + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -752,6 +796,13 @@ export default function CheckoutPage() {
   const handleConfirm = async (method: string, payFull: boolean) => {
     setIsProcessing(true);
     try {
+      // Tracking: AddPaymentInfo cuando el cliente confirma método y procede a pagar
+      trackAddPaymentInfo({
+        value: payFull ? totals.total : totals.deposit,
+        currency: "EUR",
+        payment_method: method,
+      });
+
       // Build a rich Mollie description from all services
       const serviceNames = items.map(it => {
         const label = it.serviceSubLabel || it.serviceLabel || it.tourTitle || it.tourDoc?.title;

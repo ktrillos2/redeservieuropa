@@ -14,6 +14,7 @@ import { createClient } from "next-sanity"
 import { TOUR_BY_SLUG_QUERY } from "@/sanity/lib/queries"
 import { useRouter } from "next/navigation"
 import { apiVersion, dataset, projectId } from "@/sanity/env"
+import { trackViewContent, trackAddToCart } from "@/lib/fpixel"
 
 // Cliente sin CDN para obtener datos frescos
 const freshClient = createClient({
@@ -223,6 +224,19 @@ export default function TourPage({ params }: TourPageProps) {
           .filter((x): x is { pax: number; price: number } => typeof x.price === "number")
       : []
 
+  // Tracking: ViewContent al cargar el tour
+  useEffect(() => {
+    if (translatedTour) {
+      trackViewContent({
+        content_name: translatedTour.title,
+        content_category: "Tour",
+        content_ids: [tour?._id || params.id],
+        value: startingPrice,
+        currency: "EUR",
+      })
+    }
+  }, [translatedTour, tour?._id, params.id, startingPrice])
+
   // URL a /pago con el tour seleccionado (tu página de pago ya reconoce estas señales)
   const reserveHref =
     `/checkout?quickType=tour` +
@@ -263,6 +277,15 @@ export default function TourPage({ params }: TourPageProps) {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("cart-updated"))
     }
+
+    // Tracking: AddToCart al hacer clic en reservar tour
+    trackAddToCart({
+      content_name: translatedTour?.title || "Tour",
+      content_category: "Tour",
+      content_ids: [tour?._id || params.id],
+      value: startingPrice || 0,
+      currency: "EUR",
+    })
     
     // Navegar a la página de pago
     router.push(reserveHref)

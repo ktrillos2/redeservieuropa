@@ -23,6 +23,7 @@ import { useMemo, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatedSection } from "@/components/animated-section";
 import { PortableText } from "@portabletext/react";
+import { trackAddToCart } from "@/lib/fpixel";
 import EventsSlider, {
   type EventItem as SliderEventItem,
 } from "@/components/events-slider";
@@ -1041,6 +1042,16 @@ if (bookingData.tipoReserva === "traslado") {
         window.dispatchEvent(new Event("cart-updated"));
       }
     } catch {}
+
+    // Tracking: AddToCart al solicitar reserva de traslado desde el Hero
+    trackAddToCart({
+      content_name: `${bookingData.origen || 'Traslado'} → ${bookingData.destino || ''}`,
+      content_category: 'Transfer',
+      content_ids: [transferDoc?._id || `${bookingData.origen}-${bookingData.destino}`],
+      value: Number(total || 0),
+      currency: 'EUR',
+    });
+
     router.push("/checkout");
     return;
   }
@@ -1146,6 +1157,15 @@ if (bookingData.tipoReserva === "traslado") {
         window.dispatchEvent(new Event("cart-updated"));
       }
     } catch {}
+
+    // Tracking: AddToCart al solicitar reserva de tour desde el Hero
+    trackAddToCart({
+      content_name: selectedTour?.title || 'Tour Privado',
+      content_category: 'Tour',
+      content_ids: [tourSlug || 'tour'],
+      value: Number(initialTotal || 0),
+      currency: 'EUR',
+    });
 
     router.push(`/checkout${tourSlug ? `?tour=${encodeURIComponent(tourSlug)}` : ""}`)
   } catch (e) {

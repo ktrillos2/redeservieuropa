@@ -6,6 +6,7 @@ import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/com
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { useTranslation } from "@/contexts/i18n-context"
+import { trackAddToCart } from "@/lib/fpixel"
 
 export type EventItem = {
   id: string
@@ -142,6 +143,15 @@ export function EventsSlider({ className, events: eventsProp }: { className?: st
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("cart-updated"))
         }
+
+        // Tracking: AddToCart al reservar evento
+        trackAddToCart({
+          content_name: ev.title || "Evento",
+          content_category: "Evento",
+          content_ids: [ev.id],
+          value: ev.pricePerPerson || 0,
+          currency: "EUR",
+        })
         
         router.push("/checkout")
       } catch (e) {

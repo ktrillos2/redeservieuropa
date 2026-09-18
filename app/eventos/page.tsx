@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Calendar, Clock, Info, MapPin, Star, Users } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { useEffect } from "react"
+import { trackViewContent, trackAddToCart } from "@/lib/fpixel"
 
 export default function EventosPage() {
   const router = useRouter()
@@ -43,6 +45,16 @@ export default function EventosPage() {
     }),
     []
   )
+
+  // Tracking: ViewContent al visitar la página de eventos
+  useEffect(() => {
+    trackViewContent({
+      content_name: "Eventos Especiales París",
+      content_category: "Eventos",
+      value: event.pricePerPerson,
+      currency: "EUR",
+    })
+  }, [event.pricePerPerson])
 
   const handleAgendar = () => {
     const d = event.date
@@ -89,6 +101,16 @@ export default function EventosPage() {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("cart-updated"))
     }
+
+    // Tracking: AddToCart al reservar evento
+    trackAddToCart({
+      content_name: event.title,
+      content_category: "Evento",
+      content_ids: [event.id],
+      value: event.pricePerPerson,
+      currency: "EUR",
+    })
+
     router.push("/checkout")
   }
 

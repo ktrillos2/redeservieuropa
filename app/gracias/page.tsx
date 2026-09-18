@@ -6,6 +6,7 @@ import { Footer } from '@/components/footer'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/contexts/i18n-context'
 import { CheckCircle, Clock, Map, Car, MapPin, Users, Mail, Loader2, Calendar, AlertCircle } from 'lucide-react'
+import { trackPurchase } from '@/lib/fpixel'
 
 // ===== Traducciones locales =====
 const GRACIAS_TRANSLATIONS = {
@@ -530,6 +531,41 @@ export default function GraciasPage() {
     (orders && orders.length > 0)
       ? orders
       : (bundleFallback ? ordersFromBundle(bundleFallback) : null)
+
+  // Tracking de conversión: Purchase (Evento estrella para Meta Ads / Google Ads)
+  useEffect(() => {
+    if (loading || !effectiveOrders || effectiveOrders.length === 0) return
+
+    const order = effectiveOrders[0]
+    const orderId =
+      paymentId ||
+      order?.payment?.paymentId ||
+      order?.orderNumber ||
+      order?._id ||
+      'reserva_confirmada'
+
+    const totalAmount = Number(
+      order?.payment?.amount ||
+      sumPaidNow(effectiveOrders) ||
+      sumTotalServices(effectiveOrders) ||
+      0
+    )
+    const services = effectiveOrders.flatMap((o) => o.services || [])
+
+    trackPurchase({
+      order_id: orderId,
+      value: totalAmount,
+      currency: order?.payment?.currency || 'EUR',
+      num_items: services.length || 1,
+      content_ids: services.map((s) => s.title || s.type || 'servicio'),
+      contents: services.map((s) => ({
+        id: s.title || s.type || 'servicio',
+        name: s.title || s.type || 'servicio',
+        quantity: 1,
+        item_price: Number(s.totalPrice || 0),
+      })),
+    })
+  }, [loading, effectiveOrders, paymentId])
       
   const title = status === 'paid' ? tr.titles.paid : tr.titles.thanks
   const desc = status === 'paid'

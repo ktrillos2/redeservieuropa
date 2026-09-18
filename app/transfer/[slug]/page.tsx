@@ -10,6 +10,7 @@ import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { AnimatedSection } from '@/components/animated-section'
 import { Clock, MapPin, Users, Info, CheckCircle } from 'lucide-react'
+import { trackViewContent, trackAddToCart } from '@/lib/fpixel'
 
 interface Params { slug: string }
 
@@ -213,6 +214,19 @@ export default function TransferDetailPage({ params }: { params: Params }) {
 
   // Precio base (de 4 pasajeros)
   const basePrice = transfer.pricingTable?.p4
+
+  // Tracking: ViewContent al cargar el traslado
+  useEffect(() => {
+    if (transfer) {
+      trackViewContent({
+        content_name: title,
+        content_category: "Transfer",
+        content_ids: [transfer?._id || params.slug],
+        value: basePrice,
+        currency: "EUR",
+      })
+    }
+  }, [transfer, title, params.slug, basePrice])
   
   // URL de reserva
   const reserveHref = isHourly 
@@ -258,6 +272,15 @@ export default function TransferDetailPage({ params }: { params: Params }) {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("cart-updated"))
     }
+
+    // Tracking: AddToCart al hacer clic en reservar traslado
+    trackAddToCart({
+      content_name: title,
+      content_category: "Transfer",
+      content_ids: [transfer?._id || params.slug],
+      value: basePrice || 0,
+      currency: "EUR",
+    })
     
     // Navegar a la página de pago
     router.push(reserveHref)

@@ -1,3 +1,5 @@
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
 import { buildOrderEventPayload, createCalendarEvent } from '../lib/google-calendar';
 
 async function testTourCalendar() {

@@ -9,6 +9,7 @@ import { I18nProvider } from "@/contexts/i18n-context"
 import "./globals.css"
 import { Toaster } from "@/components/ui/toaster"
 import { SpeedInsights } from "@vercel/speed-insights/next"
+import { MetaPixel } from "@/components/meta-pixel"
 
 const montserrat = Montserrat({
   subsets: ["latin"],
@@ -73,6 +74,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans">
+      <MetaPixel />
       <I18nProvider>
         <Suspense fallback={null}>{children}<SpeedInsights /></Suspense>
   <ScrollToTopButtonServer />

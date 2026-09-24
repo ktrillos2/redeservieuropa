@@ -84,8 +84,11 @@ export async function POST(req: Request) {
     }
 
     const orders = await serverClient.fetch<Array<any>>(
-      `*[_type == "order" && payment.paymentId == $pid]{
+      `*[_type == "order" && !(_id in path("drafts.**")) && payment.paymentId == $pid]{
         _id,
+        orderNumber,
+        locale,
+        addons{boatTickets,boatTicketsPrice},
         services[]{
           type,title,date,time,totalPrice,passengers,
           pickupAddress,dropoffAddress,
@@ -106,13 +109,30 @@ export async function POST(req: Request) {
     /*──────── PATCH: actualiza órdenes a pagadas ────────*/
     if (status === 'paid') {
       for (const o of orders) {
-        await serverClient.patch(o._id).set({
-          'payment.status': 'paid',
-          'payment.paidAt': new Date().toISOString(),
-          status: 'paid',
-          'metadata.updatedAt': new Date().toISOString(),
-        }).commit()
-        console.log('[orders/sync] order patched', { orderId: o._id, status: 'paid' })
+        try {
+          await serverClient.patch(o._id).set({
+            'payment.status': 'paid',
+            'payment.paidAt': payment?.paidAt || new Date().toISOString(),
+            'payment.method': payment?.method || o.payment?.method || undefined,
+            status: 'paid',
+            'metadata.updatedAt': new Date().toISOString(),
+          }).commit()
+          console.log('[orders/sync] order patched', { orderId: o._id, status: 'paid' })
+
+          const draftId = `drafts.${o._id.replace('drafts.', '')}`
+          const draftDoc = await serverClient.getDocument(draftId).catch(() => null)
+          if (draftDoc) {
+            await serverClient.patch(draftId).set({
+              'payment.status': 'paid',
+              'payment.paidAt': payment?.paidAt || new Date().toISOString(),
+              'payment.method': payment?.method || o.payment?.method || undefined,
+              status: 'paid',
+              'metadata.updatedAt': new Date().toISOString(),
+            }).commit().catch(() => {})
+          }
+        } catch (patchErr) {
+          console.error('[orders/sync] error patching order', patchErr)
+        }
       }
 
       /*──────── Descontar cupos de eventos en Sanity ────────*/
@@ -203,7 +223,7 @@ export async function POST(req: Request) {
                 : 0
             return dateTimeA - dateTimeB
           })
-        const contact = orders.find(o => o.contact?.email)?.contact
+        const locale = orders[0]?.locale || 'es'
 
         const adminHtml = renderAdminNewServicesEmailMulti({
           mollieId: paymentId,
@@ -211,6 +231,8 @@ export async function POST(req: Request) {
           currency: orders[0]?.payment?.currency || 'EUR',
           contact,
           services: allServices,
+          addons: orders[0]?.addons,
+          locale,
         })
 
         const clientHtml = contact
@@ -220,6 +242,8 @@ export async function POST(req: Request) {
               currency: orders[0]?.payment?.currency || 'EUR',
               contact,
               services: allServices,
+              addons: orders[0]?.addons,
+              locale,
             })
           : null
 
@@ -263,7 +287,7 @@ export async function PUT(req: Request) {
     if (!paymentId) return NextResponse.json({ error: 'Missing paymentId' }, { status: 400 })
 
     const orders = await serverClient.fetch<Array<any>>(
-  `*[_type == "order" && payment.paymentId == $pid]{
+  `*[_type == "order" && !(_id in path("drafts.**")) && payment.paymentId == $pid]{
     _id,
     calendar{eventId},
     services[]{

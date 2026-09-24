@@ -227,12 +227,23 @@ export function AddServiceModal({ isOpen, onClose, onAdd, currentItems = [] }: A
         serviceSubLabel: `Tour: ${tourDoc?.title || "Tour"}`,
       };
       if (serviceType === "evento") {
+        const todayIso = new Date().toISOString().split("T")[0];
         newItem.isEvent = true;
+        newItem.tipo = "evento";
         newItem.eventId = tourDoc?._id || tourDoc?.id;
         newItem.capacity = tourDoc?.capacity;
         newItem.availableSpots = tourDoc?.availableSpots;
         newItem.isSoldOut = tourDoc?.isSoldOut;
         newItem.pricePerPerson = tourDoc?.pricePerPerson || tourDoc?.booking?.startingPriceEUR || 0;
+        newItem.date = tourDoc?.date || newItem.date || todayIso;
+        newItem.fecha = tourDoc?.date || newItem.fecha || todayIso;
+        newItem.time = tourDoc?.time || newItem.time || "10:00";
+        newItem.hora = tourDoc?.time || newItem.hora || "10:00";
+        newItem.hasFixedDate = Boolean(tourDoc?.date);
+        newItem.hasFixedTime = Boolean(tourDoc?.time);
+        if (tourDoc?.meetingPoint) {
+          newItem.pickupAddress = tourDoc.meetingPoint;
+        }
       }
     }
 

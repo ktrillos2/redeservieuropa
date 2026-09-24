@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (!paymentId) return NextResponse.json({ ok: false, error: 'Missing paymentId' }, { status: 400 })
     
     const orders = await serverClient.fetch<any[]>(
-      `*[_type == "order" && payment.paymentId == $pid]{ 
+      `*[_type == "order" && !(_id in path("drafts.**")) && payment.paymentId == $pid]{ 
         _id, 
         calendar{eventId,htmlLink}, 
         contact, 

@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     const order = await serverClient.fetch<{ _id: string | null; status?: string; contact?: any; service?: any; payment?: any; _rev?: string; notifications?: any }>(
-      `*[_type == "order" && payment.paymentId == $pid][0]{ _id, _rev, status, contact, service, payment{ amount, currency, method, requestedMethod, paymentId }, notifications{ paidEmailsSentAt, paidEmailsLock } }`,
+      `*[_type == "order" && !(_id in path("drafts.**")) && payment.paymentId == $pid][0]{ _id, _rev, status, contact, service, payment{ amount, currency, method, requestedMethod, paymentId }, notifications{ paidEmailsSentAt, paidEmailsLock } }`,
       { pid: paymentId }
     )
     if (!order || !order._id) return NextResponse.json({ error: 'Order not found' }, { status: 404 })

@@ -196,7 +196,26 @@ export default function CheckoutPage() {
         try {
           const parsed = JSON.parse(savedCart);
           if (Array.isArray(parsed)) {
-            cart = parsed;
+            const todayIso = new Date().toISOString().split("T")[0];
+            cart = parsed.map((it: any) => {
+              const isEvt = Boolean(it.isEvent || it.tipo === "evento" || it.eventId);
+              const hasFixedDate = it.hasFixedDate ?? Boolean(it.eventFixedDate || it.eventDoc?.date);
+              const hasFixedTime = it.hasFixedTime ?? Boolean(it.eventFixedTime || it.eventDoc?.time);
+              const dateVal = it.date || it.fecha || (isEvt ? todayIso : "");
+              const timeVal = it.time || it.hora || (isEvt ? "10:00" : "");
+              return {
+                ...it,
+                isEvent: isEvt,
+                tipo: it.tipo || (isEvt ? "evento" : it.tourId || it.tourDoc ? "tour" : "traslado"),
+                hasFixedDate,
+                hasFixedTime,
+                date: dateVal,
+                fecha: dateVal,
+                time: timeVal,
+                hora: timeVal,
+              };
+            });
+            localStorage.setItem("carritoState", JSON.stringify(cart));
           }
         } catch {}
       }
@@ -207,14 +226,21 @@ export default function CheckoutPage() {
           setBookingData(parsed);
           const initialPickup = parsed.pickupAddress || parsed.originLabel || parsed.origen || parsed.originKey || (parsed.transferDoc?.from) || "";
           const initialDropoff = parsed.dropoffAddress || parsed.destinationLabel || parsed.destino || parsed.destinationKey || (parsed.transferDoc?.to) || "";
+          const isEvt = Boolean(parsed.isEvent || parsed.tipo === "evento" || parsed.eventId);
+          const todayIso = new Date().toISOString().split("T")[0];
           const initialItem = {
             ...parsed,
             id: parsed.id || Date.now(),
-            tipo: parsed.tipo || (parsed.isEvent ? "evento" : parsed.tourId || parsed.tourDoc ? "tour" : "traslado"),
+            tipo: parsed.tipo || (isEvt ? "evento" : parsed.tourId || parsed.tourDoc ? "tour" : "traslado"),
+            isEvent: isEvt,
             passengers: Number(parsed.passengers || parsed.pasajeros || 1),
             pasajeros: Number(parsed.passengers || parsed.pasajeros || 1),
-            date: parsed.date || parsed.fecha || "",
-            time: parsed.time || parsed.hora || "",
+            date: parsed.date || parsed.fecha || (isEvt ? todayIso : ""),
+            fecha: parsed.date || parsed.fecha || (isEvt ? todayIso : ""),
+            time: parsed.time || parsed.hora || (isEvt ? "10:00" : ""),
+            hora: parsed.time || parsed.hora || (isEvt ? "10:00" : ""),
+            hasFixedDate: parsed.hasFixedDate ?? Boolean(parsed.eventFixedDate || parsed.eventDoc?.date),
+            hasFixedTime: parsed.hasFixedTime ?? Boolean(parsed.eventFixedTime || parsed.eventDoc?.time),
             origen: parsed.origen || parsed.originKey || "",
             destino: parsed.destino || parsed.destinationKey || "",
             originLabel: parsed.originLabel || parsed.origen || "",
@@ -533,15 +559,26 @@ export default function CheckoutPage() {
       if (paxVal > 6) autoVeh = "van";
       else if (paxVal > 4 && autoVeh === "coche") autoVeh = "minivan";
 
+      const isEvt = Boolean(newItem.isEvent || newItem.tipo === "evento" || newItem.eventId);
+      const todayIso = new Date().toISOString().split("T")[0];
+      const hasFixedDate = newItem.hasFixedDate ?? Boolean(newItem.eventFixedDate || newItem.eventDoc?.date);
+      const hasFixedTime = newItem.hasFixedTime ?? Boolean(newItem.eventFixedTime || newItem.eventDoc?.time);
+
       const normalizedItem = {
         ...newItem,
         id: newItem.id || Date.now(),
+        isEvent: isEvt,
+        tipo: newItem.tipo || (isEvt ? "evento" : newItem.tourId ? "tour" : "traslado"),
+        hasFixedDate,
+        hasFixedTime,
         passengers: paxVal,
         pasajeros: paxVal,
         ninos: newItem.ninos !== undefined ? Number(newItem.ninos) : fallbackNinos,
         ninosMenores9: newItem.ninosMenores9 || fallbackNinosAges,
-        date: newItem.date || newItem.fecha || baseItem.date || baseItem.fecha || "",
-        time: newItem.time || newItem.hora || baseItem.time || baseItem.hora || "",
+        date: newItem.date || newItem.fecha || (isEvt ? todayIso : (baseItem.date || baseItem.fecha || "")),
+        fecha: newItem.date || newItem.fecha || (isEvt ? todayIso : (baseItem.date || baseItem.fecha || "")),
+        time: newItem.time || newItem.hora || (isEvt ? "10:00" : (baseItem.time || baseItem.hora || "")),
+        hora: newItem.time || newItem.hora || (isEvt ? "10:00" : (baseItem.time || baseItem.hora || "")),
         origen: newItem.origen || newItem.originKey || "",
         destino: newItem.destino || newItem.destinationKey || "",
         pickupAddress: newItem.pickupAddress || baseItem.dropoffAddress || baseItem.pickupAddress || "",
@@ -671,7 +708,7 @@ export default function CheckoutPage() {
     } else if (s === 2) {
       items.forEach((item, idx) => {
         let hasItemError = false;
-        const isEvent = Boolean(item.isEvent);
+        const isEvent = Boolean(item.isEvent || item.tipo === "evento" || item.eventId);
         
         // Direcciones
         const needsAddresses = !isEvent; 
@@ -702,13 +739,27 @@ export default function CheckoutPage() {
         }
 
         // Básicos
-        if (!item.date) {
-          newErrors[`item_${idx}_date`] = dateReqText;
-          hasItemError = true;
-        }
-        if (!item.time) {
-          newErrors[`item_${idx}_time`] = timeReqText;
-          hasItemError = true;
+        if (isEvent) {
+          // Los eventos con fecha fija o sin fecha requerida no deben bloquear al usuario
+          if (!item.date) {
+            const fallbackDate = item.eventDate || item.tourDoc?.date || item.eventDoc?.date || new Date().toISOString().split("T")[0];
+            item.date = fallbackDate;
+            item.fecha = fallbackDate;
+          }
+          if (!item.time) {
+            const fallbackTime = item.eventTime || item.tourDoc?.time || item.eventDoc?.time || "10:00";
+            item.time = fallbackTime;
+            item.hora = fallbackTime;
+          }
+        } else {
+          if (!item.date) {
+            newErrors[`item_${idx}_date`] = dateReqText;
+            hasItemError = true;
+          }
+          if (!item.time) {
+            newErrors[`item_${idx}_time`] = timeReqText;
+            hasItemError = true;
+          }
         }
         if (!item.passengers || Number(item.passengers) <= 0) {
           newErrors[`item_${idx}_passengers`] = reqText;
@@ -794,6 +845,7 @@ export default function CheckoutPage() {
   };
 
   const handleConfirm = async (method: string, payFull: boolean) => {
+    if (isProcessing) return;
     setIsProcessing(true);
     try {
       // Tracking: AddPaymentInfo cuando el cliente confirma método y procede a pagar

@@ -68,7 +68,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, note: `ignored-status-${payment.status}` })
 
     const orders = await serverClient.fetch<Array<any>>(
-  `*[_type == "order" && payment.paymentId == $pid]{
+  `*[_type == "order" && !(_id in path("drafts.**")) && payment.paymentId == $pid]{
     _id,
     contact{name,email,phone,referralSource},
     services[]{
@@ -90,6 +90,34 @@ export async function POST(req: Request) {
 
     if (!orders?.length)
       return NextResponse.json({ ok: true, note: 'no-orders' })
+
+    // 1) Actualizar estado a PAGADO en Sanity (orden publicada y borrador si existe)
+    for (const ord of orders) {
+      try {
+        await serverClient.patch(ord._id).set({
+          status: 'paid',
+          'payment.status': 'paid',
+          'payment.paidAt': payment.paidAt || new Date().toISOString(),
+          'payment.method': payment.method || ord.payment?.method || undefined,
+          'metadata.updatedAt': new Date().toISOString(),
+        }).commit()
+        console.log('[webhook] ✅ Orden actualizada a pagada en Sanity:', ord._id)
+
+        const draftId = `drafts.${ord._id.replace('drafts.', '')}`
+        const draftDoc = await serverClient.getDocument(draftId).catch(() => null)
+        if (draftDoc) {
+          await serverClient.patch(draftId).set({
+            status: 'paid',
+            'payment.status': 'paid',
+            'payment.paidAt': payment.paidAt || new Date().toISOString(),
+            'payment.method': payment.method || ord.payment?.method || undefined,
+            'metadata.updatedAt': new Date().toISOString(),
+          }).commit().catch(() => {})
+        }
+      } catch (patchErr) {
+        console.error('[webhook] Error actualizando estado de la orden en Sanity:', patchErr)
+      }
+    }
 
     // Descontar cupos de eventos en Sanity
     try {

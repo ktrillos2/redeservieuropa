@@ -40,3 +40,26 @@ Plataforma web para **REDESERVI EUROPA** (París, Francia). Ofrece servicios de 
 
 ## 🎯 Evento Clave para Inversión Publicitaria
 - **`Purchase` (Compra):** Es el evento de conversión principal para optimizar campañas de ventas en Meta Ads y maximizar el ROAS.
+
+## ⚙️ Ciclo de Vida del Pago y Deduplicación (Mollie + Sanity)
+- **Creación (`/api/mollie/create`):**
+  - Genera pago en Mollie y crea documento con `_id: order_${payment.id}` vía `createOrReplace` para garantizar idempotencia.
+  - No duplica ítems si vienen en el carrito.
+- **Confirmación Asíncrona (`/api/mollie/webhook`):**
+  - Cuando Mollie confirma el cobro (`paid`), actualiza Sanity (`status: 'paid'`, `payment.status: 'paid'`) en la orden publicada y borrador.
+  - Ejecuta sincronización de stock, Google Calendar, y envío de correos con `mailLock` atómico.
+- **Sincronización y Pantalla Final (`/gracias` + `/api/orders/sync`):**
+  - Consulta directa a Mollie y sincronización con Sanity.
+  - El parámetro `?pid=` en la URL tiene prioridad estricta sobre `localStorage`.
+  - Exclusión de borradores (`!(_id in path("drafts.**"))`) en todas las consultas para evitar duplicación de tarjetas de reserva en pantalla y correos repetidos.
+  - NUNCA se degrada el estado visual a pendiente si Mollie o la orden confirman el pago.
+
+## 🎟️ Eventos y Tratamiento de Fechas
+- **Eventos con fecha fija en Sanity** (ej. tours especiales con fecha y hora programada como *Tour a Brujas*):
+  - Muestran la etiqueta `🔒 Fecha fija del evento (no editable)`.
+  - El input permanece deshabilitado ya que la fecha está prefijada por la empresa.
+  - El checkout valida que la fecha provista sea la del evento sin emitir errores de validación.
+- **Eventos con fecha abierta / flexible** (ej. *Paseo en barquito por el río Sena* con tickets abiertos donde `date` y `time` son `null` en Sanity):
+  - No muestran el candado ni se bloquean.
+  - Permiten al cliente seleccionar libremente su fecha y hora deseada.
+  - Se pre-cargan con una fecha por defecto segura para evitar estados vacíos y nunca bloquean el avance a la pasarela de pago.

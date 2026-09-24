@@ -432,15 +432,18 @@ export default function GraciasPage() {
   // ===== Efecto principal =====
   useEffect(() => {
     let pid: string | null = null
-    try { pid = localStorage.getItem('lastPaymentId') } catch {}
 
-    if (!pid && typeof window !== 'undefined') {
+    // 1. El parámetro de la URL (?pid=...) tiene máxima prioridad
+    if (typeof window !== 'undefined') {
       const qs = new URLSearchParams(window.location.search)
-      const qpid = qs.get('pid')
-      if (qpid) {
-        pid = qpid
-        try { localStorage.setItem('lastPaymentId', qpid) } catch {}
-      }
+      pid = qs.get('pid')
+    }
+
+    // 2. Solo si no viene en la URL, leer de localStorage
+    if (!pid) {
+      try { pid = localStorage.getItem('lastPaymentId') } catch {}
+    } else {
+      try { localStorage.setItem('lastPaymentId', pid) } catch {}
     }
 
     if (!pid) {
@@ -457,74 +460,104 @@ export default function GraciasPage() {
     if (hasSyncedRef.current) return
     hasSyncedRef.current = true
 
-    fetch(`/api/mollie/status?id=${encodeURIComponent(pid)}`)
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(json => setStatus(json?.status || null))
-      .catch(() => setStatus(null))
-      .finally(async () => {
-        try {
-          await fetch('/api/orders/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ paymentId: pid }),
-          })
+    async function checkPaymentAndSync() {
+      let mollieStatus: string | null = null
 
-          const resp = await fetch(`/api/orders/by-payment?id=${encodeURIComponent(pid)}`)
-          if (resp.ok) {
-            const j = await resp.json()
-            if (j.orders && Array.isArray(j.orders) && j.orders.length > 0) {
-              setOrders(j.orders)
-              if (j.orders[0]?.payment?.status) setStatus(j.orders[0].payment.status)
-              
-              try {
-                // Clear cart once order is confirmed
-                localStorage.removeItem("carritoState");
-                localStorage.removeItem("bookingData");
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new Event("cart-updated"));
-                }
-              } catch {}
-              
-              try {
-                const contact = j.orders[0]?.contact
-                const services = j.orders.flatMap((o: any) => o.services || [])
-                
-                if (contact?.email && services.length > 0) {
-                  const currentLocale = (localStorage.getItem('locale') as 'es' | 'en' | 'fr') || 'es'
-                  await fetch('/api/orders/send-translated-email', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      paymentId: pid,
-                      locale: currentLocale,
-                      contact,
-                      services,
-                    }),
-                  })
-                }
-              } catch (emailErr) {
-                console.error('Error enviando email traducido:', emailErr)
-              }
-            } else {
-              try {
-                const raw = localStorage.getItem('lastCheckoutPayload')
-                if (raw) setBundleFallback(JSON.parse(raw))
-              } catch {}
+      // Paso 1: Consultar estado real directamente a Mollie
+      try {
+        const mRes = await fetch(`/api/mollie/status?id=${encodeURIComponent(pid!)}`)
+        if (mRes.ok) {
+          const mJson = await mRes.json()
+          mollieStatus = mJson?.status || null
+          if (mollieStatus === 'paid') {
+            setStatus('paid')
+          } else if (mollieStatus) {
+            setStatus(mollieStatus)
+          }
+        }
+      } catch (err) {
+        console.warn('Error fetching Mollie status:', err)
+      }
+
+      // Paso 2: Sincronizar orden en Sanity (actualiza a paid, calendario, emails de forma idempotente)
+      try {
+        const syncRes = await fetch('/api/orders/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paymentId: pid }),
+        })
+        if (syncRes.ok) {
+          const syncJson = await syncRes.json()
+          if (syncJson?.status === 'paid') {
+            mollieStatus = 'paid'
+            setStatus('paid')
+          }
+        }
+      } catch (syncErr) {
+        console.warn('Error syncing order in Sanity:', syncErr)
+      }
+
+      // Paso 3: Obtener la orden confirmada desde Sanity
+      try {
+        const resp = await fetch(`/api/orders/by-payment?id=${encodeURIComponent(pid!)}`)
+        if (resp.ok) {
+          const j = await resp.json()
+          if (j.orders && Array.isArray(j.orders) && j.orders.length > 0) {
+            // Deduplicar órdenes para evitar renderizado duplicado en caso de draft/published
+            const uniqueOrders: Order[] = Array.from(
+              new Map(
+                j.orders
+                  .filter((o: any) => !o._id?.startsWith('drafts.'))
+                  .map((o: any) => [o.orderNumber || o._id, o])
+              ).values()
+            ) as Order[]
+
+            const resolvedOrders = uniqueOrders.length > 0 ? uniqueOrders : (j.orders as Order[])
+            setOrders(resolvedOrders)
+
+            const firstOrder = resolvedOrders[0]
+            const orderPaymentStatus = firstOrder?.payment?.status
+            const orderDocStatus = firstOrder?.status
+
+            // Si Mollie confirmó 'paid' o la orden en Sanity está 'paid', NUNCA degradar a 'open'/'pending'
+            if (mollieStatus === 'paid' || orderPaymentStatus === 'paid' || orderDocStatus === 'paid') {
+              setStatus('paid')
+            } else if (orderPaymentStatus) {
+              setStatus(prev => prev === 'paid' ? 'paid' : orderPaymentStatus)
             }
+
+            // Limpiar carrito local una vez confirmado el pedido
+            try {
+              localStorage.removeItem("carritoState")
+              localStorage.removeItem("bookingData")
+              localStorage.removeItem("lastCheckoutPayload")
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("cart-updated"))
+              }
+            } catch {}
           } else {
             try {
               const raw = localStorage.getItem('lastCheckoutPayload')
               if (raw) setBundleFallback(JSON.parse(raw))
             } catch {}
           }
-        } catch (e) {
+        } else {
           try {
             const raw = localStorage.getItem('lastCheckoutPayload')
             if (raw) setBundleFallback(JSON.parse(raw))
           } catch {}
         }
+      } catch (e) {
+        try {
+          const raw = localStorage.getItem('lastCheckoutPayload')
+          if (raw) setBundleFallback(JSON.parse(raw))
+        } catch {}
+      } finally {
         setLoading(false)
-      })
+      }
+    }
+
+    checkPaymentAndSync()
   }, [])
 
   const effectiveOrders: Order[] | null =

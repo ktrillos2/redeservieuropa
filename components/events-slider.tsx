@@ -100,8 +100,11 @@ export function EventsSlider({ className, events: eventsProp }: { className?: st
       }
 
       try {
-        const d = ev.date || ""
-        const t = ev.time || ""
+        const hasFixedDate = Boolean(ev.date)
+        const hasFixedTime = Boolean(ev.time)
+        const todayIso = new Date().toISOString().split("T")[0]
+        const d = ev.date || todayIso
+        const t = ev.time || "10:00"
         const isNightTime = (() => {
           const [hh] = (t || "").split(":").map(Number)
           const h = hh ?? 0
@@ -110,6 +113,7 @@ export function EventsSlider({ className, events: eventsProp }: { className?: st
 
         const bookingData = {
           isEvent: true,
+          tipo: "evento",
           eventId: ev.id,
           eventTitle: ev.title,
           eventShortInfo: ev.shortInfo || "",
@@ -120,7 +124,13 @@ export function EventsSlider({ className, events: eventsProp }: { className?: st
           capacity: ev.capacity,
           availableSpots: typeof ev.availableSpots === 'number' ? ev.availableSpots : ev.capacity || 12,
           date: d,
+          fecha: d,
           time: t,
+          hora: t,
+          hasFixedDate,
+          hasFixedTime,
+          eventFixedDate: ev.date || null,
+          eventFixedTime: ev.time || null,
           pickupAddress: ev.meetingPoint || "",
           dropoffAddress: "",
           flightNumber: "",

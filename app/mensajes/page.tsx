@@ -10,7 +10,7 @@ function isAuthed() {
 
 async function getData() {
   const orders = await serverClient.fetch<any[]>(
-    `*[_type == "order" && status == "paid" && defined(contact.phone)] | order(_createdAt desc) [0...200]{
+    `*[_type == "order" && !(_id in path("drafts.**")) && status == "paid" && defined(contact.phone)] | order(_createdAt desc) [0...200]{
       _id, 
       orderNumber, 
       contact{name, phone, email}, 

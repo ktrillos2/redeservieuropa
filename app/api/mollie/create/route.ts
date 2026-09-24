@@ -38,10 +38,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Monto inválido' }, { status: 400 })
     }
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-    if (!siteUrl) {
-      return NextResponse.json({ error: 'NEXT_PUBLIC_SITE_URL no configurado' }, { status: 500 })
+    // 1) Resolver la URL base del sitio dinámicamente según la petición o entorno
+    const reqOrigin = req.headers.get('origin')
+    const reqHost = req.headers.get('x-forwarded-host') || req.headers.get('host')
+    const reqProto = req.headers.get('x-forwarded-proto') || (reqHost?.includes('localhost') ? 'http' : 'https')
+    const dynamicOrigin = reqOrigin || (reqHost ? `${reqProto}://${reqHost}` : null)
+
+    let siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
+
+    // Si el request proviene de un dominio web real (no localhost), usarlo prioritariamente:
+    if (dynamicOrigin && !dynamicOrigin.includes('localhost') && !dynamicOrigin.includes('127.0.0.1')) {
+      siteUrl = dynamicOrigin
+    } else if (!siteUrl || (siteUrl.includes('localhost') && process.env.NODE_ENV === 'production')) {
+      // En producción, nunca redirigir a localhost; fallback al dominio oficial
+      siteUrl = 'https://www.redeservieuropa.com'
+    } else if (!siteUrl) {
+      siteUrl = dynamicOrigin || 'https://www.redeservieuropa.com'
     }
+    siteUrl = siteUrl.replace(/\/+$/, '')
 
     const webhookUrlFromEnv = process.env.MOLLIE_WEBHOOK_URL
     const webhookToken = process.env.MOLLIE_WEBHOOK_TOKEN
@@ -225,15 +239,12 @@ export async function POST(req: Request) {
         }
       }
 
-      // Agregar servicios del carrito
+      // Agregar servicios del carrito o reserva principal (sin duplicar)
       if (items.length > 0) {
         for (const it of items) {
           allServices.push(buildServiceObject(it))
         }
-      }
-
-      // Agregar servicio principal (booking) si existe
-      if (booking) {
+      } else if (booking) {
         allServices.push(buildServiceObject(booking))
       }
 
@@ -250,6 +261,7 @@ export async function POST(req: Request) {
 
       const orderDoc: any = {
         _type: 'order',
+        _id: `order_${payment.id}`,
         orderNumber: makeOrderNumber(),
         status: 'pending',
         payment: {
@@ -279,7 +291,7 @@ export async function POST(req: Request) {
         orderDoc.addons = body.addons;
       }
 
-      await serverClient.create(orderDoc)
+      await serverClient.createOrReplace(orderDoc)
       
       // Log detallado con los porcentajes calculados
       const servicesLog = allServices.map((s, idx) => 

@@ -57,8 +57,11 @@ export default function EventosPage() {
   }, [event.pricePerPerson])
 
   const handleAgendar = () => {
-    const d = event.date
-    const t = event.time
+    const hasFixedDate = Boolean(event.date)
+    const hasFixedTime = Boolean(event.time)
+    const todayIso = new Date().toISOString().split("T")[0]
+    const d = event.date || todayIso
+    const t = event.time || "10:00"
     const isNightTime = (() => {
       const [hh] = (t || "").split(":").map(Number)
       const h = hh ?? 0
@@ -67,12 +70,19 @@ export default function EventosPage() {
 
     const bookingData = {
       isEvent: true,
+      tipo: "evento",
       eventId: event.id,
-  eventTitle: event.title,
+      eventTitle: event.title,
       tourId: event.id,
       passengers: 1,
-  date: d,
-  time: t,
+      date: d,
+      fecha: d,
+      time: t,
+      hora: t,
+      hasFixedDate,
+      hasFixedTime,
+      eventFixedDate: event.date || null,
+      eventFixedTime: event.time || null,
       pickupAddress: event.meetingPoint,
       dropoffAddress: "",
       flightNumber: "",

@@ -425,6 +425,8 @@ export function StepServiceDetails({
       {/* ─── Form card ─── */}
       {(() => {
         const isEventItem = Boolean(item.isEvent || item.tipo === "evento" || item.eventId);
+        const hasFixedEventDate = isEventItem && (item.hasFixedDate === true || Boolean(item.eventFixedDate || item.eventDoc?.date));
+        const hasFixedEventTime = isEventItem && (item.hasFixedTime === true || Boolean(item.eventFixedTime || item.eventDoc?.time));
         const maxPaxAllowed = isEventItem && typeof item.availableSpots === 'number' && item.availableSpots > 0 
           ? Math.min(8, item.availableSpots) 
           : 8;
@@ -787,7 +789,7 @@ export function StepServiceDetails({
                   <div className="space-y-2">
                     <div className="flex justify-between items-baseline">
                       <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.date} *</Label>
-                      {isEventItem ? (
+                      {hasFixedEventDate ? (
                         <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                           🔒 {texts.eventFixedDate}
                         </span>
@@ -801,9 +803,9 @@ export function StepServiceDetails({
                       type="date"
                       min={minDate}
                       value={item.date || ""}
-                      disabled={isEventItem}
+                      disabled={hasFixedEventDate}
                       onChange={(e) => {
-                        if (isEventItem) return;
+                        if (hasFixedEventDate) return;
                         const val = e.target.value;
                         if (val && val < minDate) {
                           handleUpdate({ date: minDate, fecha: minDate });
@@ -815,7 +817,7 @@ export function StepServiceDetails({
                         errors[`item_${idx}_date`]
                           ? "border-destructive focus-visible:ring-destructive"
                           : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]",
-                        isEventItem && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
+                        hasFixedEventDate && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
                       )}
                     />
                     {errors[`item_${idx}_date`] && (
@@ -825,7 +827,7 @@ export function StepServiceDetails({
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
                       <Label className="text-xs font-bold text-[#4A0E0E] uppercase">{texts.time} *</Label>
-                      {isEventItem && item.time ? (
+                      {hasFixedEventTime ? (
                         <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
                           🔒 {texts.eventFixedTime}
                         </span>
@@ -838,16 +840,16 @@ export function StepServiceDetails({
                     <Input
                       type="time"
                       value={item.time || ""}
-                      disabled={isEventItem && Boolean(item.time)}
+                      disabled={hasFixedEventTime}
                       onChange={(e) => {
-                        if (isEventItem && Boolean(item.time)) return;
+                        if (hasFixedEventTime) return;
                         handleUpdate({ time: e.target.value, hora: e.target.value });
                       }}
                       className={cn(
                         errors[`item_${idx}_time`]
                           ? "border-destructive focus-visible:ring-destructive"
                           : "border-[#4A0E0E]/20 focus-visible:ring-[#4A0E0E]",
-                        isEventItem && Boolean(item.time) && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
+                        hasFixedEventTime && "bg-gray-100/90 text-[#4A0E0E] cursor-not-allowed font-medium opacity-90"
                       )}
                     />
                     {errors[`item_${idx}_time`] && (

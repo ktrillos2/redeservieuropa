@@ -168,6 +168,19 @@ export default function TourPage({ params }: TourPageProps) {
     return () => { mounted = false }
   }, [params.id, locale])
 
+  // Tracking: ViewContent al cargar el tour.
+  // Debe ir antes de los returns tempranos (reglas de hooks de React).
+  useEffect(() => {
+    if (!translatedTour) return
+    trackViewContent({
+      content_name: translatedTour.title,
+      content_category: "Tour",
+      content_ids: [translatedTour._id || params.id],
+      value: getStartingPriceEUR(translatedTour),
+      currency: "EUR",
+    })
+  }, [translatedTour, params.id])
+
   if (loading) {
     return (
       <main className="min-h-screen">
@@ -223,19 +236,6 @@ export default function TourPage({ params }: TourPageProps) {
           .map(pax => ({ pax, price: computePriceForPax(pax, translatedTour) }))
           .filter((x): x is { pax: number; price: number } => typeof x.price === "number")
       : []
-
-  // Tracking: ViewContent al cargar el tour
-  useEffect(() => {
-    if (translatedTour) {
-      trackViewContent({
-        content_name: translatedTour.title,
-        content_category: "Tour",
-        content_ids: [tour?._id || params.id],
-        value: startingPrice,
-        currency: "EUR",
-      })
-    }
-  }, [translatedTour, tour?._id, params.id, startingPrice])
 
   // URL a /pago con el tour seleccionado (tu página de pago ya reconoce estas señales)
   const reserveHref =

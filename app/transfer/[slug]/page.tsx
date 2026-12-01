@@ -176,6 +176,19 @@ export default function TransferDetailPage({ params }: { params: Params }) {
     }
   }, [transfer, locale])
 
+  // Tracking: ViewContent al cargar el traslado.
+  // Debe ir antes de los returns tempranos (reglas de hooks de React).
+  useEffect(() => {
+    if (!transfer) return
+    trackViewContent({
+      content_name: `${translatedTransfer?.from || transfer.from} → ${translatedTransfer?.to || transfer.to}`,
+      content_category: "Transfer",
+      content_ids: [transfer._id || params.slug],
+      value: transfer.pricingTable?.p4,
+      currency: "EUR",
+    })
+  }, [transfer, translatedTransfer, params.slug])
+
   if (loading) {
     return (
       <main className="min-h-screen bg-muted/30">
@@ -215,19 +228,6 @@ export default function TransferDetailPage({ params }: { params: Params }) {
   // Precio base (de 4 pasajeros)
   const basePrice = transfer.pricingTable?.p4
 
-  // Tracking: ViewContent al cargar el traslado
-  useEffect(() => {
-    if (transfer) {
-      trackViewContent({
-        content_name: title,
-        content_category: "Transfer",
-        content_ids: [transfer?._id || params.slug],
-        value: basePrice,
-        currency: "EUR",
-      })
-    }
-  }, [transfer, title, params.slug, basePrice])
-  
   // URL de reserva
   const reserveHref = isHourly 
     ? '/tour/tour-nocturno'

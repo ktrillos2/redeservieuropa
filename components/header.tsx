@@ -496,6 +496,10 @@ export function Header({
           </nav>
 
           <div className="flex items-center gap-2 md:hidden">
+            {/* Selector de idioma junto al carrito (móvil) */}
+            <div className={`transition-colors ${useDarkText ? "text-gray-900" : "!text-white drop-shadow-md"}`}>
+              <LanguageSwitcher />
+            </div>
             <Link
               href="/checkout"
               aria-label="Ver cotizaciones"
@@ -616,10 +620,7 @@ export function Header({
                 {staticTexts.contact}
               </Link>
 
-              <div className="flex items-center justify-between p-4 mt-2 border-t border-gray-100">
-                <div className="text-gray-900">
-                  <LanguageSwitcher />
-                </div>
+              <div className="flex items-center justify-end p-4 mt-2 border-t border-gray-100">
                 <Link
                   href="/checkout"
                   className="relative flex items-center justify-center w-12 h-12 bg-accent/10 text-accent rounded-full hover:bg-accent hover:text-white transition-colors"

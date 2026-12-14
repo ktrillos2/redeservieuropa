@@ -85,6 +85,15 @@ export const structure: StructureResolver = (S) =>
             .schemaType('footerSection')
             .documentId('footerSection')
         ),
+      // Solicitudes del formulario /reservas
+      S.listItem()
+        .title('Solicitudes de reserva (/reservas)')
+        .id('bookingRequests')
+        .child(
+          S.documentTypeList('bookingRequest')
+            .title('Solicitudes de reserva')
+            .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+        ),
       // Pedidos
       S.listItem()
         .title('Pedidos')
@@ -137,6 +146,6 @@ export const structure: StructureResolver = (S) =>
     ...S.documentTypeListItems().filter((item) => ![
       'generalInfo','header','toursSection','testimonialsSection','contactSection','footerSection','hero','transfersSectionContent','order',
       // Evitar duplicados: ya tenemos entradas dedicadas para estos
-      'whatsappTemplate','messageUser','transfers','events','event','tour'
+      'whatsappTemplate','messageUser','transfers','events','event','tour','bookingRequest'
     ].includes(item.getId() || '')),
     ])

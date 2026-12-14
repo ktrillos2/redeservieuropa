@@ -30,7 +30,7 @@ import {
   type SeatType,
 } from "./texts"
 import { AddressAutocomplete, EMPTY_ADDRESS, type AddressValue } from "./address-autocomplete"
-import { buildWhatsAppMessage, buildWhatsAppUrl } from "./message"
+import { buildWhatsAppMessage, buildWhatsAppUrl, type ReservaRequest } from "./message"
 
 const DATE_LOCALES = { es: dfEs, fr: dfFr, en: dfEn }
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))
@@ -170,6 +170,7 @@ export function ReservasForm() {
   const [privacy, setPrivacy] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [sent, setSent] = useState(false)
+  const [honeypot, setHoneypot] = useState("")
 
   const pax = Number(passengers)
   const maxChildren = Math.max(0, pax - 1) // al menos un adulto
@@ -242,7 +243,7 @@ export function ReservasForm() {
     }
 
     const pickupOption = PICKUP_OPTIONS.find((p) => p.id === pickup)!
-    const message = buildWhatsAppMessage({
+    const request: ReservaRequest = {
       locale,
       date: toIsoDate(date!),
       time: `${hour}:${minute}`,
@@ -262,10 +263,26 @@ export function ReservasForm() {
       luggage10,
       backpacks,
       notes,
-    })
-    const url = buildWhatsAppUrl(message)
-    const win = window.open(url, "_blank", "noopener,noreferrer")
-    if (!win) window.location.href = url
+    }
+    const url = buildWhatsAppUrl(buildWhatsAppMessage(request))
+
+    // Guardar en Sanity y avisar por correo. Se lanza antes de abrir WhatsApp y con keepalive
+    // para que llegue aunque el navegador cambie de página o de app.
+    try {
+      fetch("/api/reservas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...request, website: honeypot }),
+        keepalive: true,
+      }).catch(() => {})
+    } catch {
+      /* el envío por WhatsApp sigue funcionando aunque esto falle */
+    }
+
+    // Sin "noopener" en las opciones: con él window.open devuelve siempre null
+    const win = window.open(url, "_blank")
+    if (win) win.opener = null
+    else window.location.href = url
     setSent(true)
   }
 
@@ -295,6 +312,17 @@ export function ReservasForm() {
         onSubmit={onSubmit}
         className="space-y-6 rounded-3xl border border-[#4A0E0E]/10 bg-white p-5 shadow-xl shadow-[#4A0E0E]/5 sm:p-8"
       >
+        {/* Campo trampa anti-spam: invisible para personas */}
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          className="absolute left-[-9999px] h-0 w-0 opacity-0"
+        />
         {/* Idioma */}
         <Section emoji="🌍" title={t.language}>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.language}>

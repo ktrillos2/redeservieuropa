@@ -76,7 +76,7 @@ const es = {
   notes: "Observaciones adicionales (opcional)",
   notesPlaceholder: "Número de vuelo, tren, necesidades especiales…",
   privacy:
-    "Acepto que REDESERVI PARIS trate mis datos (nombre, correo, teléfono y datos del viaje) únicamente para gestionar esta solicitud y contactarme por WhatsApp o correo. No se guardan en esta web ni se ceden a terceros. Puedes pedir su supresión en cualquier momento.",
+    "Acepto que REDESERVI PARIS trate mis datos (nombre, correo, teléfono y datos del viaje) únicamente para gestionar esta solicitud y contactarme por WhatsApp o correo. Se guardan de forma segura en nuestro sistema de gestión de reservas y no se ceden a terceros. Puedes pedir su consulta o supresión en cualquier momento.",
   privacyLink: "Aviso legal y privacidad",
   submit: "Enviar solicitud por WhatsApp",
   submitHint: "Se abrirá WhatsApp con tu solicitud ya escrita: solo tendrás que pulsar enviar.",
@@ -172,7 +172,7 @@ const fr: Texts = {
   notes: "Remarques supplémentaires (facultatif)",
   notesPlaceholder: "Numéro de vol, de train, besoins particuliers…",
   privacy:
-    "J'accepte que REDESERVI PARIS traite mes données (nom, e-mail, téléphone et informations du trajet) uniquement pour gérer cette demande et me contacter par WhatsApp ou e-mail. Elles ne sont pas enregistrées sur ce site ni cédées à des tiers. Vous pouvez demander leur suppression à tout moment.",
+    "J'accepte que REDESERVI PARIS traite mes données (nom, e-mail, téléphone et informations du trajet) uniquement pour gérer cette demande et me contacter par WhatsApp ou e-mail. Elles sont conservées de façon sécurisée dans notre système de gestion des réservations et ne sont pas cédées à des tiers. Vous pouvez demander à y accéder ou à les supprimer à tout moment.",
   privacyLink: "Mentions légales et confidentialité",
   submit: "Envoyer la demande par WhatsApp",
   submitHint: "WhatsApp s'ouvrira avec votre demande déjà rédigée : il suffira d'appuyer sur envoyer.",
@@ -265,7 +265,7 @@ const en: Texts = {
   notes: "Additional notes (optional)",
   notesPlaceholder: "Flight or train number, special needs…",
   privacy:
-    "I agree that REDESERVI PARIS processes my data (name, email, phone and trip details) only to handle this request and contact me via WhatsApp or email. It is not stored on this website or shared with third parties. You can ask for it to be deleted at any time.",
+    "I agree that REDESERVI PARIS processes my data (name, email, phone and trip details) only to handle this request and contact me via WhatsApp or email. It is stored securely in our booking management system and is not shared with third parties. You can ask to access or delete it at any time.",
   privacyLink: "Legal notice and privacy",
   submit: "Send request via WhatsApp",
   submitHint: "WhatsApp will open with your request already written: you only need to tap send.",

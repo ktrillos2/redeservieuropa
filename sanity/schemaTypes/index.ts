@@ -15,6 +15,7 @@ import order from './order'
 import whatsappTemplate from './whatsappTemplate'
 import messageUser from './messageUser'
 import translation from './translation'
+import bookingRequest from './bookingRequest'
 
 export const schema: { types: SchemaTypeDefinition[] } = {
   types: [
@@ -39,5 +40,6 @@ export const schema: { types: SchemaTypeDefinition[] } = {
     whatsappTemplate,
     messageUser,
     translation,
+    bookingRequest,
   ],
 }

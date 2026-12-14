@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import crypto from 'node:crypto'
 import { serverClient } from '@/sanity/lib/server-client'
 import { sendMail } from '@/lib/mailer'
 import { buildWhatsAppMessage, type ReservaRequest } from '@/app/reservas/message'
@@ -143,6 +144,9 @@ export async function POST(req: Request) {
   let docId = ''
   try {
     const doc = await serverClient.create({
+      // El punto en el _id deja el documento en una "ruta" de Sanity que solo se puede leer con
+      // autenticación, aunque el dataset sea público: los datos personales no quedan expuestos.
+      _id: `reservas.${crypto.randomUUID()}`,
       _type: 'bookingRequest',
       status: 'nueva',
       createdAt: new Date().toISOString(),
